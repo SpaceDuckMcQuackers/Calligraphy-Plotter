@@ -1,0 +1,3645 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calligraphy Plotter</title>
+<style>
+  :root {
+    --bg: #0d1017;
+    --panel: #151a24;
+    --card: #1d2433;
+    --card-hover: #252e42;
+    --border: #2d374c;
+    --text: #e8eef8;
+    --muted: #94a3b8;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.14);
+    --amber: #f59e0b;
+    --green: #22c55e;
+    --radius: 8px;
+    --radius-sm: 6px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: var(--font-sans); font-size: 13px;
+    overflow: hidden; user-select: none;
+  }
+
+  .app-shell { display: flex; flex-direction: column; width: 100%; height: 100%; }
+
+  /* Top Header */
+  .topbar {
+    height: 52px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px; gap: 10px; flex-shrink: 0; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .brand-icon {
+    width: 28px; height: 28px; border-radius: 7px;
+    background: linear-gradient(135deg, #2563eb, #6366f1);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 800; font-size: 14px;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+  }
+  .tab-group {
+    display: flex; background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 3px; gap: 3px;
+  }
+  .tab-btn {
+    background: transparent; border: none; color: var(--muted);
+    padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: 0.15s;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { background: var(--accent); color: #fff; }
+  .topbar-right { display: flex; align-items: center; gap: 8px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 7px 12px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--card); color: var(--text);
+    font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.15s; white-space: nowrap;
+  }
+  .btn:hover { background: var(--card-hover); border-color: #414e6a; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); border-color: #3b82f6; color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); border-color: #60a5fa; }
+  .btn-danger { background: var(--danger-bg); border-color: rgba(239,68,68,0.45); color: #fca5a5; }
+  .btn-danger:hover { background: rgba(239,68,68,0.28); color: #fff; }
+  .btn-sm { padding: 5px 9px; font-size: 11.5px; }
+  .btn.active-toggle { background: var(--accent); border-color: #60a5fa; color: #fff; }
+  .btn.italic-active {
+    background: #2563eb; border-color: #60a5fa; color: #ffffff;
+    box-shadow: 0 0 0 1px rgba(59,130,246,0.45);
+  }
+  .btn.italic-active:hover { background: #1d4ed8; color: #fff; }
+
+  /* Inputs */
+  .input, .select {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); color: var(--text);
+    padding: 6px 8px; font-size: 12.5px; font-family: var(--font-sans);
+    outline: none; transition: border-color 0.15s;
+  }
+  .input:focus, .select:focus { border-color: var(--accent); }
+  .input-mono { font-family: var(--font-mono); }
+
+  /* Workspaces */
+  .workspace { display: flex; flex: 1; min-height: 0; width: 100%; overflow: hidden; }
+  .hidden { display: none !important; }
+
+  /* Sidebars */
+  .sidebar {
+    width: 292px; background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0;
+  }
+  .sidebar-right { border-right: none; border-left: 1px solid var(--border); width: 306px; }
+  .section { border-bottom: 1px solid var(--border); }
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px; font-weight: 700; font-size: 11.5px;
+    text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+    background: rgba(255,255,255,0.015); cursor: pointer; list-style: none;
+  }
+  .section-head::-webkit-details-marker { display: none; }
+  .section-body { padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field-label {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.5px; color: var(--muted); font-weight: 500; gap: 6px;
+  }
+  .label-left { display: inline-flex; align-items: center; gap: 5px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+
+  /* Help Bubble */
+  .help-q {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 15px; height: 15px; border-radius: 50%;
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    font-size: 10px; font-weight: 700; cursor: help; flex-shrink: 0; transition: 0.15s;
+  }
+  .help-q:hover, .help-q:focus { background: var(--accent); border-color: #60a5fa; color: #fff; outline: none; }
+
+  #floating-tooltip {
+    position: fixed; z-index: 9999; max-width: 265px;
+    background: #090c12; border: 1px solid #3b4a68; color: #e8eef8;
+    padding: 8px 10px; border-radius: 7px; font-size: 12px; line-height: 1.45;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.6); pointer-events: none;
+    opacity: 0; transition: opacity 0.12s ease;
+  }
+  #floating-tooltip.visible { opacity: 1; }
+
+  /* Canvas Column */
+  .canvas-column { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); position: relative; }
+  .canvas-toolbar {
+    height: 44px; background: var(--panel); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; gap: 8px; flex-shrink: 0; overflow-x: auto;
+  }
+  .toolbar-group { display: flex; align-items: center; gap: 6px; }
+  .canvas-wrap { flex: 1; position: relative; overflow: hidden; min-height: 0; }
+  .canvas-wrap canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .zoom-pill {
+    font-family: var(--font-mono); font-size: 11.5px; color: var(--muted);
+    background: var(--bg); border: 1px solid var(--border);
+    padding: 4px 8px; border-radius: var(--radius-sm); min-width: 52px; text-align: center;
+  }
+
+  /* Rich Text Editor */
+  .rich-toolbar { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .rich-editor {
+    width: 100%; min-height: 92px; max-height: 190px; overflow-y: auto;
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 8px 10px; color: var(--text); font-size: 13px; line-height: 1.5;
+    white-space: pre-wrap; tab-size: 4; outline: none; user-select: text;
+    font-family: var(--font-sans);
+  }
+  .rich-editor:focus { border-color: var(--accent); }
+  .rich-editor b, .rich-editor strong { font-weight: 400 !important; }
+
+  /* Character Picker Grid */
+  .char-group-title {
+    font-size: 11px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.04em; margin-top: 6px; margin-bottom: 4px;
+  }
+  .char-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .char-btn {
+    height: 30px; background: var(--card); border: 1px solid var(--border);
+    border-radius: 5px; color: var(--text); font-family: var(--font-mono);
+    font-size: 12.5px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .char-btn:hover { background: var(--card-hover); border-color: #4b5a7a; }
+  .char-btn.active { background: var(--accent); border-color: #60a5fa; color: #fff; }
+  .char-btn.has-strokes::after {
+    content: ""; position: absolute; bottom: 2px; right: 2px;
+    width: 4px; height: 4px; border-radius: 50%; background: var(--green);
+  }
+
+  /* Stroke Width Sliders */
+  .slider-row {
+    display: flex; flex-direction: column; gap: 5px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 9px 10px;
+  }
+  .slider-val-badge {
+    font-family: var(--font-mono); font-size: 11.5px; color: #93c5fd;
+    background: rgba(37, 99, 235, 0.16); border: 1px solid rgba(59, 130, 246, 0.35);
+    padding: 2px 6px; border-radius: 4px; cursor: text;
+  }
+  .slider-inline-input {
+    width: 62px; background: var(--bg); border: 1px solid var(--accent);
+    color: #fff; font-family: var(--font-mono); font-size: 11.5px;
+    padding: 2px 5px; border-radius: 4px; outline: none;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+  /* Stroke Order List */
+  .stroke-list { display: flex; flex-direction: column; gap: 6px; }
+  .stroke-item {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 6px 8px; cursor: pointer; gap: 6px;
+  }
+  .stroke-item:hover { background: var(--card-hover); }
+  .stroke-item.selected { border-color: var(--accent); background: rgba(37,99,235,0.14); }
+  .stroke-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .stroke-info { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; flex: 1; }
+  .stroke-actions { display: flex; align-items: center; gap: 3px; }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(7, 9, 14, 0.76);
+    backdrop-filter: blur(3px); display: flex; align-items: center;
+    justify-content: center; z-index: 1000; padding: 16px;
+  }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.6); display: flex; flex-direction: column;
+    max-width: 96vw; max-height: 92vh; overflow: hidden;
+  }
+  .modal-sm { width: 440px; }
+  .modal-lg { width: 1060px; height: 86vh; }
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 16px; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 14.5px;
+  }
+  .modal-body { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+  .modal-footer { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+
+  .gcode-modal-grid { display: grid; grid-template-columns: 1fr 330px; gap: 14px; flex: 1; min-height: 0; }
+  .gcode-preview-panel {
+    display: flex; flex-direction: column; background: var(--bg);
+    border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; min-height: 0;
+  }
+  .gcode-controls-panel { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; }
+  .stat-label { font-size: 11px; color: var(--muted); }
+  .stat-val { font-family: var(--font-mono); font-size: 14px; font-weight: 700; margin-top: 2px; }
+  .gcode-textarea {
+    width: 100%; height: 150px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); color: #a5f3fc; font-family: var(--font-mono);
+    font-size: 11px; padding: 8px; resize: vertical; user-select: text;
+  }
+  .sim-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel); border-top: 1px solid var(--border); }
+
+  #toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #1e293b; border: 1px solid #3b82f6; color: #fff;
+    padding: 9px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.5); z-index: 2000;
+    opacity: 0; pointer-events: none; transition: opacity 0.18s, transform 0.18s;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .warning-box {
+    background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.45);
+    border-radius: var(--radius-sm); padding: 10px 12px; color: #fde68a; font-size: 12.5px; line-height: 1.5;
+  }
+  .empty-note { color: var(--muted); font-size: 12px; line-height: 1.5; padding: 8px 2px; }
+  .export-option-btn {
+    width: 100%; justify-content: flex-start; padding: 11px 12px; font-size: 12.5px;
+    flex-direction: column; align-items: flex-start; gap: 2px;
+  }
+  .export-option-sub { font-size: 11px; font-weight: 400; color: var(--muted); }
+
+  @media (max-width: 960px) {
+    .sidebar { width: 235px; }
+    .sidebar-right { width: 245px; }
+    .gcode-modal-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">C</div>
+      <span>Calligraphy Plotter</span>
+    </div>
+
+    <div class="tab-group">
+      <button id="tab-layout" class="tab-btn active" onclick="switchWorkspace('layout')">Paper Layout</button>
+      <button id="tab-font" class="tab-btn" onclick="switchWorkspace('font')">Custom Font Editor</button>
+    </div>
+
+    <div class="topbar-right">
+      <button class="btn btn-sm" onclick="openExportPresetModal()">Export Preset</button>
+      <button class="btn btn-sm" onclick="triggerImportPreset()">Import Preset</button>
+      <input id="import-preset-input" type="file" accept=".json,application/json" class="hidden" onchange="handleImportPresetFile(event)">
+      <button class="btn btn-primary" onclick="openMakeGcodeWorkflow()">Make G-Code</button>
+    </div>
+  </header>
+
+  <!-- ====================================================================== -->
+  <!-- WORKSPACE 1: PAPER LAYOUT                                              -->
+  <!-- ====================================================================== -->
+  <main id="workspace-layout" class="workspace">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <!-- Pen Preset -->
+      <details class="section" open="">
+        <summary class="section-head"><span>Active Pen Preset</span><span>▾</span></summary>
+        <div class="section-body">
+          <select id="sidebar-pen-select" class="select" onchange="selectActivePen(this.value)"><option value="pen-cb-small">Craft &amp; Beyond - Small</option><option value="pen-cb-medium">Craft &amp; Beyond - Medium</option><option value="pen-cb-large">Craft &amp; Beyond - Large</option></select>
+          <div class="grid-3">
+            <button class="btn btn-sm" onclick="saveActivePen()">Save</button>
+            <button class="btn btn-sm" onclick="openNewPenModal()">New Pen</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteActivePen()">Delete</button>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <span class="field-label"><span class="label-left">Min Width (mm) <span class="help-q" tabindex="0" data-help="The thinnest line this pen draws when barely touching the paper at Z = 0 mm.">?</span></span></span>
+              <input id="pen-min-width" type="number" class="input input-mono" min="0.05" max="10" step="0.05" oninput="updatePenProp('minWidth', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label"><span class="label-left">Max Width (mm) <span class="help-q" tabindex="0" data-help="The widest line this pen can physically draw at full press depth. Exceeding this triggers a warning when making G-code.">?</span></span></span>
+              <input id="pen-max-width" type="number" class="input input-mono" min="0.1" max="20" step="0.1" oninput="updatePenProp('maxWidth', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label"><span class="label-left">Heaviest Press (mm) <span class="help-q" tabindex="0" data-help="How far down (negative Z in mm) the printer presses the pen below the paper surface to achieve Maximum Line Width.">?</span></span></span>
+              <input id="pen-heaviest-press" type="number" class="input input-mono" min="0.1" max="10" step="0.1" oninput="updatePenProp('heaviestPress', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label"><span class="label-left">Z Travel (mm) <span class="help-q" tabindex="0" data-help="How high (positive Z in mm) the pen lifts above the paper when traveling between strokes without drawing.">?</span></span></span>
+              <input id="pen-z-travel" type="number" class="input input-mono" min="0.5" max="30" step="0.5" oninput="updatePenProp('zTravel', parseFloat(this.value))">
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label"><span class="label-left">Pen Settle Dwell (ms) <span class="help-q" tabindex="0" data-help="A brief pause (G4 command in milliseconds) right after lowering the pen onto the paper so vibrations stop and ink flows cleanly before X/Y movement starts.">?</span></span></span>
+            <input id="pen-dwell" type="number" class="input input-mono" min="0" max="1000" step="5" oninput="updatePenProp('penSettleDwell', parseFloat(this.value))">
+          </div>
+        </div>
+      </details>
+
+      <!-- Motion & Speed -->
+      <details class="section" open="">
+        <summary class="section-head"><span>Motion &amp; Speed</span><span>▾</span></summary>
+        <div class="section-body">
+          <div class="grid-2">
+            <div class="field">
+              <span class="field-label"><span class="label-left">Writing Speed (mm/min) <span class="help-q" tabindex="0" data-help="How fast the pen moves while drawing ink on the paper. Slower speeds produce smoother curves.">?</span></span></span>
+              <input id="set-writing-speed" type="number" class="input input-mono" min="100" max="12000" step="50" oninput="updateMachineProp('writingSpeed', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label"><span class="label-left">Travel Speed (mm/min) <span class="help-q" tabindex="0" data-help="How fast the printer moves while the pen is lifted off the paper between strokes.">?</span></span></span>
+              <input id="set-travel-speed" type="number" class="input input-mono" min="200" max="18000" step="100" oninput="updateMachineProp('travelSpeed', parseFloat(this.value))">
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <span class="field-label"><span class="label-left">Acceleration (mm/s²) <span class="help-q" tabindex="0" data-help="Printer acceleration (M204). Lower values reduce pen wobble on sharp corners.">?</span></span></span>
+              <input id="set-acceleration" type="number" class="input input-mono" min="50" max="8000" step="50" oninput="updateMachineProp('acceleration', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label"><span class="label-left">G-Code Point Spacing (mm) <span class="help-q" tabindex="0" data-help="Minimum distance between sampled G-code points along curves (default 0.6 mm). Larger spacing sends fewer commands so your 3D printer buffer never gets overloaded or stutters.">?</span></span></span>
+              <input id="set-gcode-spacing" type="number" class="input input-mono" min="0.1" max="5" step="0.1" oninput="updateMachineProp('gcodePointSpacing', parseFloat(this.value))">
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- Build Plate & Paper -->
+      <details class="section" open="">
+        <summary class="section-head"><span>Build Plate &amp; Paper</span><span>▾</span></summary>
+        <div class="section-body">
+          <div class="grid-2">
+            <div class="field">
+              <span class="field-label"><span class="label-left">Plate Width (mm) <span class="help-q" tabindex="0" data-help="Physical X width of your 3D printer build plate in millimeters.">?</span></span></span>
+              <input id="set-plate-w" type="number" class="input input-mono" min="50" max="1000" step="5" oninput="updateMachineProp('plateWidth', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label"><span class="label-left">Plate Height (mm) <span class="help-q" tabindex="0" data-help="Physical Y depth of your 3D printer build plate in millimeters.">?</span></span></span>
+              <input id="set-plate-h" type="number" class="input input-mono" min="50" max="1000" step="5" oninput="updateMachineProp('plateHeight', parseFloat(this.value))">
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label"><span class="label-left">Paper Size <span class="help-q" tabindex="0" data-help="Choose a standard paper or card size, or click Rotate 90° to switch between portrait and landscape.">?</span></span></span>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <select id="set-paper-preset" class="select" style="flex:1;" onchange="applyPaperPreset(this.value)">
+                <option value="5x7">5x7 Card (127 × 177.8 mm)</option>
+                <option value="A4">A4 (210 × 297 mm)</option>
+                <option value="A5">A5 (148 × 210 mm)</option>
+                <option value="Letter">US Letter (215.9 × 279.4 mm)</option>
+                <option value="4x6">4x6 Card (101.6 × 152.4 mm)</option>
+                <option value="Custom">Custom</option>
+              </select>
+              <button class="btn btn-sm" onclick="rotatePaper90()" title="Rotate paper 90 degrees">↻ 90°</button>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <span class="field-label">Paper Width (mm)</span>
+              <input id="set-paper-w" type="number" class="input input-mono" min="20" max="1000" step="0.5" oninput="updatePaperDim('paperWidth', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label">Paper Height (mm)</span>
+              <input id="set-paper-h" type="number" class="input input-mono" min="20" max="1000" step="0.5" oninput="updatePaperDim('paperHeight', parseFloat(this.value))">
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label"><span class="label-left">Text Border Margin (mm) <span class="help-q" tabindex="0" data-help="Visual dashed inner margin guide around the paper edges to help keep text centered and clear of clips or tape.">?</span></span></span>
+            <input id="set-border-margin" type="number" class="input input-mono" min="0" max="100" step="1" oninput="updateMachineProp('textBorderMargin', parseFloat(this.value))">
+          </div>
+          <div class="field">
+            <span class="field-label"><span class="label-left">Plot Start Position (Home) <span class="help-q" tabindex="0" data-help="Sets where X0 Y0 Z0 is located when you press start on your 3D printer. Choose First Line Drawn to start right where the first stroke begins, or choose any Paper or Build Plate corner. Z=0 should always barely touch the paper.">?</span></span></span>
+            <select id="set-plot-origin" class="select" onchange="updatePlotOrigin(this.value)">
+              <option value="first-stroke">First Line Drawn (Stroke 1 Start)</option>
+              <option value="paper-bl">Paper Corner — Bottom-Left</option>
+              <option value="paper-br">Paper Corner — Bottom-Right</option>
+              <option value="paper-tl">Paper Corner — Top-Left</option>
+              <option value="paper-tr">Paper Corner — Top-Right</option>
+              <option value="plate-bl">Build Plate Corner — Bottom-Left</option>
+              <option value="plate-br">Build Plate Corner — Bottom-Right</option>
+              <option value="plate-tl">Build Plate Corner — Top-Left</option>
+              <option value="plate-tr">Build Plate Corner — Top-Right</option>
+            </select>
+          </div>
+        </div>
+      </details>
+    </aside>
+
+    <!-- Center Paper Layout Canvas -->
+    <section class="canvas-column">
+      <div class="canvas-toolbar">
+        <div class="toolbar-group">
+          <button class="btn btn-primary btn-sm" onclick="addTextBox()">+ Add Text Box</button>
+          <button id="layout-pan-btn" class="btn btn-sm" onclick="toggleLayoutPanMode()">Pan</button>
+        </div>
+        <div class="toolbar-group">
+          <span id="layout-zoom-label" class="zoom-pill">323%</span>
+          <button class="btn btn-sm" onclick="fitLayoutView()">Reset View</button>
+        </div>
+      </div>
+      <div id="layout-canvas-wrap" class="canvas-wrap">
+        <canvas id="layout-canvas" width="1189" height="773"></canvas>
+      </div>
+    </section>
+
+    <!-- Right Sidebar: Text Box Settings -->
+    <aside class="sidebar sidebar-right">
+      <div class="section">
+        <div class="section-head" style="cursor:default;">
+          <span>Text Box Settings</span>
+          <span id="box-count-badge" style="font-weight:500; text-transform:none;">1 box</span>
+        </div>
+        <div class="section-body" style="padding-bottom:8px; border-bottom:1px solid var(--border);">
+          <div class="grid-2">
+            <button class="btn btn-primary btn-sm" onclick="addTextBox()">Add Text Box</button>
+            <button id="btn-delete-box-top" class="btn btn-danger btn-sm" onclick="deleteSelectedBox()">Delete Text Box</button>
+          </div>
+        </div>
+
+        <div id="no-box-selected" class="section-body hidden">
+          <div class="empty-note">Click a text box on the paper to edit its content, font, or size, or click <strong>Add Text Box</strong> to create one.</div>
+        </div>
+
+        <div id="box-inspector" class="section-body">
+          <div class="field">
+            <span class="field-label">Text Content</span>
+            <div class="rich-toolbar">
+              <button id="btn-italic" class="btn btn-sm" onmousedown="event.preventDefault(); toggleItalicMode();" style="font-style:italic; min-width:72px;">Italic</button>
+            </div>
+            <div id="rich-text-editor" class="rich-editor" contenteditable="true" spellcheck="false">Hello world!</div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Font Preset</span>
+            <select id="prop-font" class="select" onchange="updateSelectedBox('fontId', this.value)"><option value="font-basic-calligraphy">Basic Calligraphy</option></select>
+          </div>
+
+          <div class="field">
+            <span class="field-label"><span class="label-left">Capital Letter Height (mm) <span class="help-q" tabindex="0" data-help="The exact physical height of capital letters in millimeters (default 10 mm). Resizing the text box never changes this.">?</span></span></span>
+            <input id="prop-cap-height" type="number" class="input input-mono" min="2" max="120" step="0.5" oninput="updateSelectedBox('capHeight', parseFloat(this.value))">
+          </div>
+
+          <!-- Line Width (%) Slider (one of the 3 allowed sliders) -->
+          <div class="slider-row">
+            <div class="field-label">
+              <span class="label-left">Line Width (%) <span class="help-q" tabindex="0" data-help="Scales all stroke widths in this text box by this percentage to thin bolder lines if they print thicker than expected. Automatically adjusts if text scaling would exceed 100% of your active pen's maximum width. Double-click the percentage to type an exact number.">?</span></span>
+              <span id="box-line-width-badge" class="slider-val-badge" title="Double-click to enter exact percentage" ondblclick="startInlineSliderEdit(this, 'boxLineWidth')">45%</span>
+            </div>
+            <input id="box-line-width-slider" type="range" min="10" max="100" step="1" value="100" oninput="updateSelectedBox('lineWidthPercent', parseFloat(this.value))">
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <span class="field-label"><span class="label-left">Letter Spacing <span class="help-q" tabindex="0" data-help="Extra horizontal space in millimeters added between adjacent letters within words.">?</span></span></span>
+              <input id="prop-letter-spacing" type="number" class="input input-mono" min="-5" max="25" step="0.1" oninput="updateSelectedBox('letterSpacing', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label"><span class="label-left">Space Spacing <span class="help-q" tabindex="0" data-help="Width of a space character in millimeters.">?</span></span></span>
+              <input id="prop-space-spacing" type="number" class="input input-mono" min="0.5" max="40" step="0.2" oninput="updateSelectedBox('spaceSpacing', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label"><span class="label-left">Tab Spacing <span class="help-q" tabindex="0" data-help="Width of a Tab indent in millimeters.">?</span></span></span>
+              <input id="prop-tab-spacing" type="number" class="input input-mono" min="1" max="100" step="0.5" oninput="updateSelectedBox('tabSpacing', parseFloat(this.value))">
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <span class="field-label"><span class="label-left">Line Spacing <span class="help-q" tabindex="0" data-help="Vertical spacing multiplier between lines of text relative to Capital Letter Height.">?</span></span></span>
+              <input id="prop-line-spacing" type="number" class="input input-mono" min="0.8" max="4" step="0.05" oninput="updateSelectedBox('lineSpacing', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label"><span class="label-left">Italic Tilt (°) <span class="help-q" tabindex="0" data-help="How many degrees italicized characters automatically tilt forward.">?</span></span></span>
+              <input id="prop-italic-angle" type="number" class="input input-mono" min="0" max="45" step="1" oninput="updateSelectedBox('italicAngle', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label"><span class="label-left">Rotation (°) <span class="help-q" tabindex="0" data-help="Rotate this text box around its center in degrees. You can also drag the circular handle above the selected box on the paper.">?</span></span></span>
+              <input id="prop-rotation" type="number" class="input input-mono" min="-360" max="360" step="1" oninput="updateSelectedBox('rotation', parseFloat(this.value))">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <span class="field-label">Box X (mm)</span>
+              <input id="prop-box-x" type="number" class="input input-mono" step="0.5" oninput="updateSelectedBox('x', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label">Box Y (mm)</span>
+              <input id="prop-box-y" type="number" class="input input-mono" step="0.5" oninput="updateSelectedBox('y', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label">Box Width (mm)</span>
+              <input id="prop-box-w" type="number" class="input input-mono" min="10" step="1" oninput="updateSelectedBox('w', parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label">Box Height (mm)</span>
+              <input id="prop-box-h" type="number" class="input input-mono" min="10" step="1" oninput="updateSelectedBox('h', parseFloat(this.value))">
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ====================================================================== -->
+  <!-- WORKSPACE 2: CUSTOM FONT EDITOR                                        -->
+  <!-- ====================================================================== -->
+  <main id="workspace-font" class="workspace hidden">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="section">
+        <div class="section-head" style="cursor:default;"><span>Font Preset</span></div>
+        <div class="section-body">
+          <select id="editor-font-select" class="select" onchange="selectEditorFont(this.value)"><option value="font-basic-calligraphy">Basic Calligraphy</option></select>
+          <div class="grid-2">
+            <button class="btn btn-sm" onclick="saveAllState(true)">Save</button>
+            <button class="btn btn-sm" onclick="openNewFontModal()">New Font</button>
+            <button class="btn btn-sm" onclick="duplicateEditorFont()">Duplicate</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteEditorFont()">Delete</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head" style="cursor:default;">
+          <span>Character Dimensions</span>
+          <span class="help-q" tabindex="0" data-help="Dimensions keep all characters uniform. Cap Height is 100 units, X-Height is 55 units, Baseline is 0, and Descender is -30 units.">?</span>
+        </div>
+        <div class="section-body">
+          <div class="grid-2">
+            <div class="field">
+              <span class="field-label">Preview Capital Height (mm)</span>
+              <input id="fe-preview-cap" type="number" class="input input-mono" min="4" max="60" step="1" value="10" oninput="updateFontEditorPreviewCap(parseFloat(this.value))">
+            </div>
+            <div class="field">
+              <span class="field-label">Advance Width (units)</span>
+              <input id="fe-advance-width" type="number" class="input input-mono" min="15" max="200" step="1" oninput="updateCharacterAdvance(parseFloat(this.value))">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" style="flex:1; border-bottom:none;">
+        <div class="section-head" style="cursor:default;">
+          <span>Characters</span>
+          <span id="fe-active-char-label" style="font-family:var(--font-mono); color:#93c5fd;">K</span>
+        </div>
+        <div class="section-body" id="char-picker-container">
+    <div class="char-group-title">Uppercase</div>
+    <div class="char-grid">
+      <button class="char-btn  has-strokes" onclick="selectEditorChar('A')">A</button><button class="char-btn  has-strokes" onclick="selectEditorChar('B')">B</button><button class="char-btn  has-strokes" onclick="selectEditorChar('C')">C</button><button class="char-btn  has-strokes" onclick="selectEditorChar('D')">D</button><button class="char-btn  has-strokes" onclick="selectEditorChar('E')">E</button><button class="char-btn  has-strokes" onclick="selectEditorChar('F')">F</button><button class="char-btn  has-strokes" onclick="selectEditorChar('G')">G</button><button class="char-btn  has-strokes" onclick="selectEditorChar('H')">H</button><button class="char-btn  has-strokes" onclick="selectEditorChar('I')">I</button><button class="char-btn  has-strokes" onclick="selectEditorChar('J')">J</button><button class="char-btn active has-strokes" onclick="selectEditorChar('K')">K</button><button class="char-btn  has-strokes" onclick="selectEditorChar('L')">L</button><button class="char-btn  has-strokes" onclick="selectEditorChar('M')">M</button><button class="char-btn  has-strokes" onclick="selectEditorChar('N')">N</button><button class="char-btn  has-strokes" onclick="selectEditorChar('O')">O</button><button class="char-btn  has-strokes" onclick="selectEditorChar('P')">P</button><button class="char-btn  has-strokes" onclick="selectEditorChar('Q')">Q</button><button class="char-btn  has-strokes" onclick="selectEditorChar('R')">R</button><button class="char-btn  has-strokes" onclick="selectEditorChar('S')">S</button><button class="char-btn  has-strokes" onclick="selectEditorChar('T')">T</button><button class="char-btn  has-strokes" onclick="selectEditorChar('U')">U</button><button class="char-btn  has-strokes" onclick="selectEditorChar('V')">V</button><button class="char-btn  has-strokes" onclick="selectEditorChar('W')">W</button><button class="char-btn  has-strokes" onclick="selectEditorChar('X')">X</button><button class="char-btn  has-strokes" onclick="selectEditorChar('Y')">Y</button><button class="char-btn  has-strokes" onclick="selectEditorChar('Z')">Z</button>
+    </div>
+  
+    <div class="char-group-title">Lowercase</div>
+    <div class="char-grid">
+      <button class="char-btn  has-strokes" onclick="selectEditorChar('a')">a</button><button class="char-btn  has-strokes" onclick="selectEditorChar('b')">b</button><button class="char-btn  has-strokes" onclick="selectEditorChar('c')">c</button><button class="char-btn  has-strokes" onclick="selectEditorChar('d')">d</button><button class="char-btn  has-strokes" onclick="selectEditorChar('e')">e</button><button class="char-btn  has-strokes" onclick="selectEditorChar('f')">f</button><button class="char-btn  has-strokes" onclick="selectEditorChar('g')">g</button><button class="char-btn  has-strokes" onclick="selectEditorChar('h')">h</button><button class="char-btn  has-strokes" onclick="selectEditorChar('i')">i</button><button class="char-btn  has-strokes" onclick="selectEditorChar('j')">j</button><button class="char-btn  has-strokes" onclick="selectEditorChar('k')">k</button><button class="char-btn  has-strokes" onclick="selectEditorChar('l')">l</button><button class="char-btn  has-strokes" onclick="selectEditorChar('m')">m</button><button class="char-btn  has-strokes" onclick="selectEditorChar('n')">n</button><button class="char-btn  has-strokes" onclick="selectEditorChar('o')">o</button><button class="char-btn  has-strokes" onclick="selectEditorChar('p')">p</button><button class="char-btn  has-strokes" onclick="selectEditorChar('q')">q</button><button class="char-btn  has-strokes" onclick="selectEditorChar('r')">r</button><button class="char-btn  has-strokes" onclick="selectEditorChar('s')">s</button><button class="char-btn  has-strokes" onclick="selectEditorChar('t')">t</button><button class="char-btn  has-strokes" onclick="selectEditorChar('u')">u</button><button class="char-btn  has-strokes" onclick="selectEditorChar('v')">v</button><button class="char-btn  has-strokes" onclick="selectEditorChar('w')">w</button><button class="char-btn  has-strokes" onclick="selectEditorChar('x')">x</button><button class="char-btn  has-strokes" onclick="selectEditorChar('y')">y</button><button class="char-btn  has-strokes" onclick="selectEditorChar('z')">z</button>
+    </div>
+  
+    <div class="char-group-title">Numbers</div>
+    <div class="char-grid">
+      <button class="char-btn  has-strokes" onclick="selectEditorChar('0')">0</button><button class="char-btn  has-strokes" onclick="selectEditorChar('1')">1</button><button class="char-btn  has-strokes" onclick="selectEditorChar('2')">2</button><button class="char-btn  has-strokes" onclick="selectEditorChar('3')">3</button><button class="char-btn  has-strokes" onclick="selectEditorChar('4')">4</button><button class="char-btn  has-strokes" onclick="selectEditorChar('5')">5</button><button class="char-btn  has-strokes" onclick="selectEditorChar('6')">6</button><button class="char-btn  has-strokes" onclick="selectEditorChar('7')">7</button><button class="char-btn  has-strokes" onclick="selectEditorChar('8')">8</button><button class="char-btn  has-strokes" onclick="selectEditorChar('9')">9</button>
+    </div>
+  
+    <div class="char-group-title">Punctuation</div>
+    <div class="char-grid">
+      <button class="char-btn  has-strokes" onclick="selectEditorChar('.')">.</button><button class="char-btn  has-strokes" onclick="selectEditorChar(',')">,</button><button class="char-btn  has-strokes" onclick="selectEditorChar('!')">!</button><button class="char-btn  has-strokes" onclick="selectEditorChar('?')">?</button><button class="char-btn  has-strokes" onclick="selectEditorChar(':')">:</button><button class="char-btn  has-strokes" onclick="selectEditorChar(';')">;</button><button class="char-btn  has-strokes" onclick="selectEditorChar('\'')">'</button><button class="char-btn  has-strokes" onclick="selectEditorChar('" ')"="">"</button><button class="char-btn  has-strokes" onclick="selectEditorChar('-')">-</button><button class="char-btn  has-strokes" onclick="selectEditorChar('(')">(</button><button class="char-btn  has-strokes" onclick="selectEditorChar(')')">)</button><button class="char-btn  has-strokes" onclick="selectEditorChar('/')">/</button>
+    </div>
+  </div>
+      </div>
+    </aside>
+
+    <!-- Center Font Editor Canvas -->
+    <section class="canvas-column">
+      <div class="canvas-toolbar">
+        <div class="toolbar-group">
+          <button id="fe-tool-draw" class="btn btn-sm active-toggle" onclick="setFontTool('draw')">Draw Spline</button>
+          <button id="fe-tool-select" class="btn btn-sm" onclick="setFontTool('select')">Select &amp; Edit</button>
+          <button id="fe-tool-pan" class="btn btn-sm" onclick="setFontTool('pan')">Pan</button>
+          <button id="fe-btn-finish" class="btn btn-primary btn-sm hidden" onclick="finishDrawingStroke()">Finish Stroke</button>
+          <button id="fe-btn-cancel" class="btn btn-danger btn-sm hidden" onclick="cancelDrawingStroke()">Cancel Stroke</button>
+        </div>
+        <div class="toolbar-group">
+          <span id="fe-zoom-label" class="zoom-pill">108%</span>
+          <button class="btn btn-sm" onclick="fitFontView()">Reset View</button>
+        </div>
+      </div>
+      <div id="font-canvas-wrap" class="canvas-wrap">
+        <canvas id="font-canvas" width="1189" height="773"></canvas>
+      </div>
+    </section>
+
+    <!-- Right Sidebar: Stroke & Point Controls -->
+    <aside class="sidebar sidebar-right">
+      <div class="section">
+        <div class="section-head" style="cursor:default;">
+          <span>Selected Point</span>
+          <span class="help-q" tabindex="0" data-help="Adjust the pen width percentage at the selected spline point. Double-click the percentage badge to enter an exact number. Use Arrow keys to nudge the selected point slowly.">?</span>
+        </div>
+        <div class="section-body">
+          <div id="fe-no-point" class="empty-note">Switch to <strong>Select &amp; Edit</strong> and click any point (or click a stroke first to prioritize its points when points overlap). Use Arrow keys to nudge slowly.</div>
+          <div id="fe-point-controls" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="slider-row">
+              <div class="field-label">
+                <span>Point Width Percentage</span>
+                <span id="fe-pt-width-badge" class="slider-val-badge" title="Double-click to enter exact percentage" ondblclick="startInlineSliderEdit(this, 'pointWidth')">50%</span>
+              </div>
+              <input id="fe-pt-width-slider" type="range" min="0" max="100" step="1" value="50" oninput="updateSelectedPointWidth(parseFloat(this.value))">
+              <div id="fe-pt-width-mm" style="font-size:11px; color:var(--muted); font-family:var(--font-mono);"></div>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="deleteSelectedPoint()">Delete Point</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head" style="cursor:default;">
+          <span>Selected Stroke</span>
+          <span class="help-q" tabindex="0" data-help="Adjust width for all points on the selected stroke, reorder when the pen draws it, or reverse its drawing direction.">?</span>
+        </div>
+        <div class="section-body">
+          <div id="fe-no-stroke" class="empty-note">Click a stroke on the canvas or in the Stroke Order list below to edit it.</div>
+          <div id="fe-stroke-controls" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="slider-row">
+              <div class="field-label">
+                <span>Entire Stroke Width</span>
+                <span id="fe-stroke-width-badge" class="slider-val-badge" title="Double-click to enter exact percentage" ondblclick="startInlineSliderEdit(this, 'strokeWidth')">50%</span>
+              </div>
+              <input id="fe-stroke-width-slider" type="range" min="0" max="100" step="1" value="50" oninput="updateSelectedStrokeWidth(parseFloat(this.value))">
+            </div>
+            <div class="grid-2">
+              <button class="btn btn-sm" onclick="moveSelectedStroke(-1)">Move Up</button>
+              <button class="btn btn-sm" onclick="moveSelectedStroke(1)">Move Down</button>
+              <button class="btn btn-sm" onclick="reverseSelectedStroke()">Reverse Direction</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteSelectedStroke()">Delete Stroke</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" style="flex:1; border-bottom:none;">
+        <div class="section-head" style="cursor:default;">
+          <span>Stroke Order</span>
+          <span id="fe-stroke-count" style="font-weight:500; text-transform:none;">3 strokes</span>
+        </div>
+        <div class="section-body">
+          <div id="fe-stroke-list" class="stroke-list">
+      <div class="stroke-item " onclick="selectStrokeFromList(0)">
+        <div class="stroke-info">
+          <span class="stroke-dot" style="background:#ef4444;"></span>
+          <span>Stroke 1 (3 pts)</span>
+        </div>
+        <div class="stroke-actions">
+          <button class="btn btn-sm" onclick="event.stopPropagation(); state.editor.selectedStrokeIdx=0; moveSelectedStroke(-1);">↑</button>
+          <button class="btn btn-sm" onclick="event.stopPropagation(); state.editor.selectedStrokeIdx=0; moveSelectedStroke(1);">↓</button>
+          <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); state.editor.selectedStrokeIdx=0; deleteSelectedStroke();">Delete</button>
+        </div>
+      </div>
+    
+      <div class="stroke-item " onclick="selectStrokeFromList(1)">
+        <div class="stroke-info">
+          <span class="stroke-dot" style="background:#f97316;"></span>
+          <span>Stroke 2 (2 pts)</span>
+        </div>
+        <div class="stroke-actions">
+          <button class="btn btn-sm" onclick="event.stopPropagation(); state.editor.selectedStrokeIdx=1; moveSelectedStroke(-1);">↑</button>
+          <button class="btn btn-sm" onclick="event.stopPropagation(); state.editor.selectedStrokeIdx=1; moveSelectedStroke(1);">↓</button>
+          <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); state.editor.selectedStrokeIdx=1; deleteSelectedStroke();">Delete</button>
+        </div>
+      </div>
+    
+      <div class="stroke-item " onclick="selectStrokeFromList(2)">
+        <div class="stroke-info">
+          <span class="stroke-dot" style="background:#eab308;"></span>
+          <span>Stroke 3 (3 pts)</span>
+        </div>
+        <div class="stroke-actions">
+          <button class="btn btn-sm" onclick="event.stopPropagation(); state.editor.selectedStrokeIdx=2; moveSelectedStroke(-1);">↑</button>
+          <button class="btn btn-sm" onclick="event.stopPropagation(); state.editor.selectedStrokeIdx=2; moveSelectedStroke(1);">↓</button>
+          <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); state.editor.selectedStrokeIdx=2; deleteSelectedStroke();">Delete</button>
+        </div>
+      </div>
+    </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<!-- ======================================================================== -->
+<!-- MODALS                                                                   -->
+<!-- ======================================================================== -->
+
+<!-- Export Preset Modal -->
+<div id="modal-export-preset" class="modal-backdrop hidden">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <span>Export Preset (.json)</span>
+      <button class="btn btn-sm" onclick="closeModal('modal-export-preset')">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="empty-note" style="padding:0;">Share your custom fonts and pen presets with others or save a backup file on your computer.</div>
+      <button class="btn export-option-btn" onclick="exportSingleFontJson()">
+        <span>Export Current Font Preset</span>
+        <span id="export-font-sub" class="export-option-sub"></span>
+      </button>
+      <button class="btn export-option-btn" onclick="exportSinglePenJson()">
+        <span>Export Current Pen Preset</span>
+        <span id="export-pen-sub" class="export-option-sub"></span>
+      </button>
+      <button class="btn btn-primary export-option-btn" onclick="exportAllBundleJson()">
+        <span>Export All Fonts &amp; Pens Backup</span>
+        <span class="export-option-sub" style="color:#dbeafe;">Includes every font and pen preset in one .json file</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- New Pen Modal -->
+<div id="modal-new-pen" class="modal-backdrop hidden">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <span>Create New Pen Preset</span>
+      <button class="btn btn-sm" onclick="closeModal('modal-new-pen')">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <span class="field-label">Pen Name</span>
+        <input id="new-pen-name" type="text" class="input" placeholder="e.g. Tombow Fudenosuke Hard">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-new-pen')">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmNewPen()">Create Pen</button>
+    </div>
+  </div>
+</div>
+
+<!-- New Font Modal -->
+<div id="modal-new-font" class="modal-backdrop hidden">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <span>Create New Font Preset</span>
+      <button class="btn btn-sm" onclick="closeModal('modal-new-font')">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <span class="field-label">Font Name</span>
+        <input id="new-font-name" type="text" class="input" placeholder="e.g. My Copperplate Script">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-new-font')">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmNewFont()">Create Font</button>
+    </div>
+  </div>
+</div>
+
+<!-- Width Exceeded Warning Modal -->
+<div id="modal-width-warning" class="modal-backdrop hidden">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <span style="color:#fbbf24;">Maximum Line Width Exceeded</span>
+      <button class="btn btn-sm" onclick="closeModal('modal-width-warning')">Close</button>
+    </div>
+    <div class="modal-body">
+      <div id="width-warning-text" class="warning-box"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-width-warning')">Cancel</button>
+      <button class="btn btn-primary" onclick="proceedWithClampedGcode()">Clamp &amp; Continue</button>
+    </div>
+  </div>
+</div>
+
+<!-- Make G-Code & Plot Preview Modal -->
+<div id="modal-gcode" class="modal-backdrop hidden">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <span>Plot &amp; Travel Preview — Make G-Code</span>
+      <button class="btn btn-sm" onclick="closeGcodeModal()">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="gcode-modal-grid">
+        <div class="gcode-preview-panel">
+          <div class="canvas-toolbar" style="height:38px;">
+            <div class="toolbar-group" style="font-size:11.5px; color:var(--muted);">
+              <span style="color:#38bdf8;">■</span> Writing Paths
+              <span style="color:#f59e0b; margin-left:8px;">╌</span> Travel Moves
+              <span style="color:#22c55e; margin-left:8px;">⊕</span> Start (0,0)
+            </div>
+            <div class="toolbar-group">
+              <span id="gcode-zoom-label" class="zoom-pill">100%</span>
+              <button class="btn btn-sm" onclick="fitGcodeView()">Reset View</button>
+            </div>
+          </div>
+          <div id="gcode-canvas-wrap" class="canvas-wrap">
+            <canvas id="gcode-canvas"></canvas>
+          </div>
+          <div class="sim-bar">
+            <button id="sim-play-btn" class="btn btn-primary btn-sm" onclick="toggleSimulation()">Simulate Plot</button>
+            <input id="sim-progress" type="range" min="0" max="1000" value="1000" style="flex:1;" oninput="scrubSimulation(parseInt(this.value,10))">
+            <select id="sim-speed" class="select" style="width:78px;" onchange="simState.speed = parseFloat(this.value)">
+              <option value="1">1×</option>
+              <option value="3" selected="">3×</option>
+              <option value="8">8×</option>
+              <option value="20">20×</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="gcode-controls-panel">
+          <div class="stat-grid">
+            <div class="stat-card"><div class="stat-label">Strokes</div><div id="stat-strokes" class="stat-val">0</div></div>
+            <div class="stat-card"><div class="stat-label">G-Code Points</div><div id="stat-points" class="stat-val">0</div></div>
+            <div class="stat-card"><div class="stat-label">Writing Distance</div><div id="stat-write-dist" class="stat-val">0 mm</div></div>
+            <div class="stat-card"><div class="stat-label">Travel Distance</div><div id="stat-travel-dist" class="stat-val">0 mm</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Estimated Plot Time</div>
+            <div id="stat-time" class="stat-val">0m 0s</div>
+          </div>
+
+          <div class="field">
+            <span class="field-label"><span class="label-left">Plot Start Position (Home) <span class="help-q" tabindex="0" data-help="Where X0 Y0 Z0 starts when you run this G-code. Change it here to preview travel moves from any corner or directly from the first line drawn.">?</span></span></span>
+            <select id="gcode-plot-origin" class="select" onchange="updatePlotOrigin(this.value)">
+              <option value="first-stroke">First Line Drawn (Stroke 1 Start)</option>
+              <option value="paper-bl">Paper Corner — Bottom-Left</option>
+              <option value="paper-br">Paper Corner — Bottom-Right</option>
+              <option value="paper-tl">Paper Corner — Top-Left</option>
+              <option value="paper-tr">Paper Corner — Top-Right</option>
+              <option value="plate-bl">Build Plate Corner — Bottom-Left</option>
+              <option value="plate-br">Build Plate Corner — Bottom-Right</option>
+              <option value="plate-tl">Build Plate Corner — Top-Left</option>
+              <option value="plate-tr">Build Plate Corner — Top-Right</option>
+            </select>
+          </div>
+
+          <label style="display:flex; align-items:center; gap:8px; background:var(--card); border:1px solid var(--border); padding:9px 10px; border-radius:var(--radius-sm); cursor:pointer;">
+            <input id="gcode-dry-run" type="checkbox" onchange="regenerateGcodeTextOnly()">
+            <span style="font-size:12px; font-weight:600;">Dry Run Mode (+5 mm Z offset)</span>
+            <span class="help-q" tabindex="0" data-help="Raises all Z heights by +5 mm so you can test the plot in mid-air above your paper before touching ink.">?</span>
+          </label>
+
+          <div class="field">
+            <span class="field-label">G-Code Preview (G92 X0 Y0 Z0 at plot start, no G28)</span>
+            <textarea id="gcode-output-preview" class="gcode-textarea" readonly=""></textarea>
+          </div>
+
+          <div class="grid-2">
+            <button class="btn" onclick="copyGcodeToClipboard()">Copy G-Code</button>
+            <button class="btn btn-primary" onclick="downloadGcodeFile()">Download G-Code</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Floating Tooltip & Toast -->
+<div id="floating-tooltip" class="" style="left: 1329.81px; top: 300.611px;">Scales all stroke widths in this text box by this percentage to thin bolder lines if they print thicker than expected. Automatically adjusts if text scaling would exceed 100% of your active pen's maximum width. Double-click the percentage to type an exact number.</div>
+<div id="toast" class="">Paper rotated to 177.8 × 127 mm</div>
+
+<script>
+/* ========================================================================== */
+/* 1. CONSTANTS, RAINBOW COLORS & STARTER DATA                                */
+/* ========================================================================== */
+const STORAGE_KEY = 'calligraphy_plotter_v1';
+const RAINBOW_COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#6366f1', '#a855f7'];
+const PAPER_PRESETS = {
+  '5x7':    { w: 127,   h: 177.8 },
+  'A4':     { w: 210,   h: 297 },
+  'A5':     { w: 148,   h: 210 },
+  'Letter': { w: 215.9, h: 279.4 },
+  '4x6':    { w: 101.6, h: 152.4 }
+};
+const CHAR_GROUPS = [
+  { title: 'Uppercase', chars: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('') },
+  { title: 'Lowercase', chars: 'abcdefghijklmnopqrstuvwxyz'.split('') },
+  { title: 'Numbers',   chars: '0123456789'.split('') },
+  { title: 'Punctuation', chars: ['.', ',', '!', '?', ':', ';', "'", '"', '-', '(', ')', '/'] }
+];
+
+function createStarterPens() {
+  return [
+    { id: 'pen-cb-small',  name: 'Craft & Beyond - Small',  minWidth: 0.3, maxWidth: 1.2, heaviestPress: 1.5, zTravel: 5, penSettleDwell: 40 },
+    { id: 'pen-cb-medium', name: 'Craft & Beyond - Medium', minWidth: 0.4, maxWidth: 2.5, heaviestPress: 2.2, zTravel: 5, penSettleDwell: 40 },
+    { id: 'pen-cb-large',  name: 'Craft & Beyond - Large',  minWidth: 0.6, maxWidth: 4.0, heaviestPress: 3.0, zTravel: 5, penSettleDwell: 40 }
+  ];
+}
+
+function mkS(pts) {
+  return pts.map(p => ({ x: p[0], y: p[1], w: p[2] !== undefined ? p[2] : 0.45 }));
+}
+
+function createBasicCalligraphyFont() {
+  const g = {};
+  const def = (ch, adv, strokes) => { g[ch] = { advance: adv, strokes: strokes.map(mkS) }; };
+
+  // Uppercase A-Z (Cap Height 100, Baseline 0)
+  def('A', 76, [[[10,0,0.2],[38,100,0.25]], [[38,100,0.35],[52,50,0.85],[66,0,0.65]], [[22,36,0.25],[54,36,0.25]]]);
+  def('B', 72, [[[14,100,0.5],[14,50,0.85],[14,0,0.6]], [[14,98,0.25],[48,96,0.55],[58,76,0.7],[46,54,0.3],[14,52,0.2]], [[14,52,0.25],[52,48,0.6],[62,24,0.8],[48,2,0.4],[14,0,0.2]]]);
+  def('C', 70, [[[60,84,0.3],[42,100,0.4],[16,76,0.85],[14,26,0.85],[38,0,0.45],[62,16,0.25]]]);
+  def('D', 76, [[[14,100,0.5],[14,50,0.85],[14,0,0.6]], [[14,98,0.25],[48,94,0.5],[64,52,0.85],[48,8,0.45],[14,0,0.2]]]);
+  def('E', 66, [[[14,100,0.5],[14,50,0.85],[14,0,0.6]], [[14,98,0.25],[56,98,0.35]], [[14,52,0.25],[48,52,0.3]], [[14,2,0.25],[58,2,0.35]]]);
+  def('F', 62, [[[14,100,0.5],[14,50,0.85],[14,0,0.6]], [[14,98,0.25],[56,98,0.35]], [[14,52,0.25],[46,52,0.3]]]);
+  def('G', 76, [[[60,84,0.3],[42,100,0.4],[16,76,0.85],[14,24,0.85],[40,0,0.45],[62,16,0.5],[62,44,0.65],[42,44,0.25]]]);
+  def('H', 76, [[[14,100,0.5],[14,50,0.85],[14,0,0.6]], [[62,100,0.5],[62,50,0.85],[62,0,0.6]], [[14,52,0.25],[62,52,0.25]]]);
+  def('I', 42, [[[21,100,0.5],[21,50,0.85],[21,0,0.6]], [[10,98,0.25],[32,98,0.25]], [[10,2,0.25],[32,2,0.25]]]);
+  def('J', 56, [[[42,100,0.5],[42,30,0.85],[28,0,0.5],[10,14,0.25]], [[26,98,0.25],[52,98,0.25]]]);
+  def('K', 74, [[[14,100,0.5],[14,50,0.85],[14,0,0.6]], [[60,100,0.25],[16,48,0.25]], [[32,62,0.4],[48,30,0.85],[64,0,0.6]]]);
+  def('L', 64, [[[14,100,0.5],[14,50,0.85],[14,2,0.6]], [[14,2,0.25],[58,2,0.35]]]);
+  def('M', 92, [[[12,0,0.2],[16,100,0.25]], [[16,100,0.4],[46,24,0.85]], [[46,24,0.2],[76,100,0.25]], [[76,100,0.45],[78,50,0.85],[80,0,0.65]]]);
+  def('N', 78, [[[14,0,0.2],[14,100,0.25]], [[14,100,0.4],[40,50,0.85],[64,0,0.6]], [[64,0,0.2],[64,100,0.25]]]);
+  def('O', 78, [[[40,100,0.35],[16,74,0.85],[16,26,0.85],[40,0,0.35],[64,26,0.55],[64,74,0.55],[40,100,0.3]]]);
+  def('P', 68, [[[14,100,0.5],[14,50,0.85],[14,0,0.6]], [[14,98,0.25],[48,96,0.5],[60,74,0.75],[46,50,0.3],[14,48,0.2]]]);
+  def('Q', 78, [[[40,100,0.35],[16,74,0.85],[16,26,0.85],[40,0,0.35],[64,26,0.55],[64,74,0.55],[40,100,0.3]], [[44,20,0.35],[68,-8,0.65]]]);
+  def('R', 74, [[[14,100,0.5],[14,50,0.85],[14,0,0.6]], [[14,98,0.25],[48,96,0.5],[60,74,0.75],[46,52,0.3],[14,50,0.2]], [[36,50,0.4],[52,24,0.85],[64,0,0.6]]]);
+  def('S', 68, [[[56,86,0.25],[38,100,0.35],[16,84,0.65],[28,56,0.85],[54,36,0.85],[54,12,0.65],[34,0,0.35],[12,14,0.25]]]);
+  def('T', 68, [[[8,98,0.3],[34,98,0.35],[60,98,0.3]], [[34,98,0.5],[34,50,0.85],[34,0,0.6]]]);
+  def('U', 76, [[[14,100,0.5],[14,34,0.85],[38,0,0.4],[62,34,0.25],[62,100,0.25]]]);
+  def('V', 74, [[[10,100,0.45],[24,50,0.85],[37,0,0.55]], [[37,0,0.2],[64,100,0.25]]]);
+  def('W', 96, [[[8,100,0.45],[24,0,0.8]], [[24,0,0.2],[48,76,0.25]], [[48,76,0.45],[72,0,0.8]], [[72,0,0.2],[88,100,0.25]]]);
+  def('X', 74, [[[12,100,0.45],[37,50,0.85],[62,0,0.6]], [[62,100,0.25],[12,0,0.25]]]);
+  def('Y', 72, [[[10,100,0.45],[36,48,0.8]], [[62,100,0.25],[36,48,0.25]], [[36,48,0.55],[36,0,0.8]]]);
+  def('Z', 68, [[[12,98,0.3],[58,98,0.3]], [[58,98,0.45],[35,50,0.85],[12,2,0.5]], [[12,2,0.3],[58,2,0.35]]]);
+
+  // Lowercase a-z (x-height 55, baseline 0, descender -30)
+  def('a', 54, [[[42,46,0.25],[26,55,0.3],[10,36,0.8],[12,12,0.7],[28,0,0.35],[42,14,0.25]], [[42,55,0.45],[42,26,0.8],[44,2,0.55],[52,10,0.2]]]);
+  def('b', 56, [[[12,100,0.45],[12,50,0.8],[12,0,0.55]], [[12,38,0.25],[32,55,0.35],[48,36,0.75],[44,10,0.65],[26,0,0.35],[12,12,0.2]]]);
+  def('c', 48, [[[42,46,0.25],[28,55,0.3],[10,38,0.8],[12,12,0.75],[28,0,0.35],[44,10,0.2]]]);
+  def('d', 56, [[[44,46,0.25],[28,55,0.3],[10,36,0.8],[12,12,0.7],[28,0,0.35],[44,14,0.25]], [[44,100,0.45],[44,50,0.8],[44,2,0.55],[52,10,0.2]]]);
+  def('e', 50, [[[12,28,0.25],[44,32,0.25],[40,48,0.45],[26,55,0.35],[10,36,0.8],[14,10,0.75],[30,0,0.35],[46,10,0.2]]]);
+  def('f', 42, [[[36,92,0.25],[24,100,0.35],[16,80,0.75],[16,0,0.75]], [[6,55,0.25],[34,55,0.25]]]);
+  def('g', 54, [[[42,46,0.25],[26,55,0.3],[10,36,0.8],[12,12,0.7],[28,0,0.35],[42,14,0.25]], [[42,55,0.45],[42,-12,0.8],[26,-30,0.45],[10,-20,0.25]]]);
+  def('h', 56, [[[12,100,0.45],[12,50,0.8],[12,0,0.55]], [[12,36,0.25],[30,55,0.35],[44,42,0.7],[44,2,0.75],[52,10,0.2]]]);
+  def('i', 28, [[[14,55,0.45],[14,26,0.8],[14,2,0.55],[22,10,0.2]], [[14,76,0.7],[14,72,0.7]]]);
+  def('j', 32, [[[20,55,0.45],[20,-14,0.8],[10,-30,0.4],[2,-20,0.25]], [[20,76,0.7],[20,72,0.7]]]);
+  def('k', 54, [[[12,100,0.45],[12,50,0.8],[12,0,0.55]], [[44,55,0.25],[14,26,0.25]], [[24,34,0.4],[38,16,0.8],[48,0,0.55]]]);
+  def('l', 28, [[[14,100,0.45],[14,50,0.8],[14,2,0.55],[22,10,0.2]]]);
+  def('m', 82, [[[10,55,0.45],[10,0,0.75]], [[10,38,0.25],[26,55,0.35],[40,42,0.7],[40,0,0.75]], [[40,38,0.25],[56,55,0.35],[70,42,0.7],[70,2,0.75],[78,10,0.2]]]);
+  def('n', 56, [[[12,55,0.45],[12,0,0.75]], [[12,38,0.25],[30,55,0.35],[44,42,0.7],[44,2,0.75],[52,10,0.2]]]);
+  def('o', 54, [[[27,55,0.3],[10,36,0.8],[10,18,0.8],[27,0,0.3],[44,18,0.5],[44,36,0.5],[27,55,0.3]]]);
+  def('p', 56, [[[12,55,0.45],[12,10,0.8],[12,-30,0.6]], [[12,38,0.25],[32,55,0.35],[46,36,0.75],[44,10,0.65],[26,0,0.35],[12,12,0.2]]]);
+  def('q', 56, [[[44,46,0.25],[28,55,0.3],[10,36,0.8],[12,12,0.7],[28,0,0.35],[44,14,0.25]], [[44,55,0.45],[44,10,0.8],[44,-30,0.6]]]);
+  def('r', 42, [[[12,55,0.45],[12,0,0.75]], [[12,36,0.25],[26,55,0.35],[38,48,0.35]]]);
+  def('s', 46, [[[38,48,0.25],[24,55,0.3],[10,44,0.6],[22,28,0.8],[38,16,0.75],[24,0,0.35],[8,8,0.25]]]);
+  def('t', 38, [[[18,80,0.45],[18,30,0.8],[20,2,0.5],[32,8,0.2]], [[6,55,0.25],[32,55,0.25]]]);
+  def('u', 56, [[[12,55,0.45],[12,18,0.8],[26,0,0.35],[44,18,0.25]], [[44,55,0.45],[44,2,0.75],[52,10,0.2]]]);
+  def('v', 52, [[[8,55,0.45],[26,0,0.75]], [[26,0,0.2],[44,55,0.25]]]);
+  def('w', 76, [[[8,55,0.45],[22,0,0.75]], [[22,0,0.2],[38,44,0.25]], [[38,44,0.45],[54,0,0.75]], [[54,0,0.2],[68,55,0.25]]]);
+  def('x', 52, [[[10,55,0.45],[42,0,0.75]], [[42,55,0.25],[10,0,0.25]]]);
+  def('y', 54, [[[10,55,0.45],[26,4,0.75]], [[44,55,0.25],[26,4,0.3],[14,-24,0.6],[6,-30,0.3]]]);
+  def('z', 48, [[[10,55,0.3],[40,55,0.3]], [[40,55,0.45],[10,2,0.75]], [[10,2,0.3],[42,2,0.3]]]);
+
+  // Numbers 0-9
+  def('0', 64, [[[32,100,0.35],[12,68,0.8],[12,30,0.8],[32,0,0.35],[52,30,0.55],[52,68,0.55],[32,100,0.3]]]);
+  def('1', 46, [[[14,82,0.25],[28,100,0.35]], [[28,100,0.5],[28,50,0.85],[28,0,0.6]], [[14,2,0.25],[42,2,0.25]]]);
+  def('2', 62, [[[12,80,0.25],[32,100,0.4],[52,80,0.75],[32,42,0.6],[10,2,0.35],[54,2,0.35]]]);
+  def('3', 60, [[[12,86,0.25],[34,100,0.4],[50,78,0.7],[28,52,0.3]], [[28,52,0.3],[52,32,0.8],[34,0,0.4],[10,14,0.25]]]);
+  def('4', 64, [[[46,100,0.3],[10,32,0.3],[58,32,0.3]], [[46,100,0.5],[46,0,0.8]]]);
+  def('5', 60, [[[50,98,0.3],[16,98,0.3]], [[16,98,0.45],[14,56,0.65]], [[14,56,0.3],[38,60,0.45],[52,34,0.8],[34,0,0.4],[10,12,0.25]]]);
+  def('6', 62, [[[46,96,0.25],[22,82,0.6],[12,34,0.85],[32,0,0.4],[52,24,0.65],[34,54,0.35],[14,38,0.25]]]);
+  def('7', 58, [[[10,98,0.3],[52,98,0.35]], [[52,98,0.45],[32,48,0.8],[20,0,0.6]]]);
+  def('8', 62, [[[32,100,0.35],[14,78,0.75],[32,52,0.5],[52,26,0.8],[32,0,0.35],[12,26,0.6],[32,52,0.4],[50,78,0.6],[32,100,0.3]]]);
+  def('9', 62, [[[48,66,0.25],[30,100,0.35],[12,76,0.75],[30,48,0.35],[48,66,0.4]], [[50,76,0.5],[42,26,0.8],[20,0,0.45]]]);
+
+  // Punctuation
+  def('.', 24, [[[12,8,0.75],[12,3,0.75]]]);
+  def(',', 24, [[[14,10,0.7],[10,-8,0.3]]]);
+  def('!', 26, [[[13,100,0.65],[13,26,0.4]], [[13,8,0.75],[13,3,0.75]]]);
+  def('?', 52, [[[10,82,0.25],[28,100,0.4],[44,82,0.75],[26,50,0.45],[26,28,0.4]], [[26,8,0.75],[26,3,0.75]]]);
+  def(':', 24, [[[12,50,0.75],[12,45,0.75]], [[12,8,0.75],[12,3,0.75]]]);
+  def(';', 24, [[[12,50,0.75],[12,45,0.75]], [[14,10,0.7],[10,-8,0.3]]]);
+  def("'", 22, [[[12,100,0.65],[8,76,0.25]]]);
+  def('"', 36, [[[12,100,0.6],[8,76,0.25]], [[26,100,0.6],[22,76,0.25]]]);
+  def('-', 42, [[[8,36,0.35],[34,36,0.35]]]);
+  def('(', 34, [[[26,100,0.25],[10,50,0.7],[26,-10,0.25]]]);
+  def(')', 34, [[[8,100,0.25],[24,50,0.7],[8,-10,0.25]]]);
+  def('/', 48, [[[40,100,0.3],[8,-10,0.3]]]);
+
+  return {
+    id: 'font-basic-calligraphy',
+    name: 'Basic Calligraphy',
+    capHeight: 100,
+    xHeight: 55,
+    descender: -30,
+    characters: g
+  };
+}
+
+function createDefaultState() {
+  const pens = createStarterPens();
+  const fonts = [createBasicCalligraphyFont()];
+  return {
+    activeWorkspace: 'layout',
+    activePenId: pens[1].id,
+    pens,
+    fonts,
+    machine: {
+      writingSpeed: 1400,
+      travelSpeed: 4200,
+      acceleration: 600,
+      gcodePointSpacing: 0.6,
+      plateWidth: 220,
+      plateHeight: 220,
+      paperPreset: '5x7',
+      paperWidth: 127,
+      paperHeight: 177.8,
+      textBorderMargin: 12,
+      plotOrigin: 'first-stroke'
+    },
+    textBoxes: [
+      {
+        id: 'box-1',
+        x: 16,
+        y: 22,
+        w: 95,
+        h: 120,
+        rotation: 0,
+        fontId: fonts[0].id,
+        capHeight: 10,
+        lineWidthPercent: 100,
+        lineSpacing: 1.45,
+        letterSpacing: 0.4,
+        spaceSpacing: 4.5,
+        tabSpacing: 16,
+        italicAngle: 14,
+        runs: [
+          { text: 'Hello,\n\tWelcome to ', italic: false },
+          { text: 'Calligraphy Plotter', italic: true },
+          { text: '!\nEdit this text or drag the rotation handle above.', italic: false }
+        ]
+      }
+    ],
+    selectedBoxId: 'box-1',
+    editor: {
+      fontId: fonts[0].id,
+      char: 'A',
+      tool: 'draw',
+      previewCapMm: 10,
+      selectedStrokeIdx: -1,
+      selectedPointIdx: -1,
+      drawingStroke: null,
+      cursorWorld: null
+    }
+  };
+}
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.pens) && parsed.pens.length && Array.isArray(parsed.fonts) && parsed.fonts.length) {
+        const def = createDefaultState();
+        parsed.machine = Object.assign({}, def.machine, parsed.machine || {});
+        if (!Array.isArray(parsed.textBoxes)) parsed.textBoxes = def.textBoxes;
+        parsed.textBoxes.forEach(b => {
+          if (typeof b.rotation !== 'number') b.rotation = 0;
+          if (typeof b.lineWidthPercent !== 'number') b.lineWidthPercent = 100;
+          if (typeof b.spaceSpacing !== 'number') b.spaceSpacing = 4.5;
+          if (typeof b.tabSpacing !== 'number') b.tabSpacing = 16;
+        });
+        parsed.editor = Object.assign({}, def.editor, parsed.editor || {});
+        parsed.editor.drawingStroke = null;
+        parsed.editor.cursorWorld = null;
+        return parsed;
+      }
+    }
+  } catch (e) {}
+  return createDefaultState();
+}
+
+function saveAllState(showToastMsg = false) {
+  try {
+    const toSave = {
+      activeWorkspace: state.activeWorkspace,
+      activePenId: state.activePenId,
+      pens: state.pens,
+      fonts: state.fonts,
+      machine: state.machine,
+      textBoxes: state.textBoxes,
+      selectedBoxId: state.selectedBoxId,
+      editor: {
+        fontId: state.editor.fontId,
+        char: state.editor.char,
+        tool: state.editor.tool,
+        previewCapMm: state.editor.previewCapMm
+      }
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+    if (showToastMsg) showToast('Saved to browser storage');
+  } catch (e) {
+    if (showToastMsg) showToast('Could not save to storage');
+  }
+}
+
+/* ========================================================================== */
+/* 2. UTILITIES, TOAST, TOOLTIPS, MODALS                                      */
+/* ========================================================================== */
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+function getActivePen() {
+  return state.pens.find(p => p.id === state.activePenId) || state.pens[0];
+}
+function getFontById(id) {
+  return state.fonts.find(f => f.id === id) || state.fonts[0];
+}
+function getSelectedBox() {
+  return state.textBoxes.find(b => b.id === state.selectedBoxId) || null;
+}
+
+function setupTooltips() {
+  const tip = document.getElementById('floating-tooltip');
+  let activeEl = null;
+  function show(target) {
+    const text = target.getAttribute('data-help');
+    if (!text) return;
+    activeEl = target;
+    tip.textContent = text;
+    tip.classList.add('visible');
+    const r = target.getBoundingClientRect();
+    const tw = tip.offsetWidth;
+    const th = tip.offsetHeight;
+    let left = r.left + r.width / 2 - tw / 2;
+    let top = r.top - th - 8;
+    if (top < 8) top = r.bottom + 8;
+    left = Math.max(8, Math.min(window.innerWidth - tw - 8, left));
+    top = Math.max(8, Math.min(window.innerHeight - th - 8, top));
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+  function hide() {
+    activeEl = null;
+    tip.classList.remove('visible');
+  }
+  document.addEventListener('mouseover', e => {
+    const q = e.target.closest('.help-q');
+    if (q) show(q);
+  });
+  document.addEventListener('mouseout', e => {
+    if (activeEl && e.target.closest('.help-q') === activeEl) hide();
+  });
+  document.addEventListener('focusin', e => {
+    const q = e.target.closest('.help-q');
+    if (q) show(q);
+  });
+  document.addEventListener('focusout', e => {
+    if (activeEl) hide();
+  });
+}
+
+/* ========================================================================== */
+/* 3. CENTRIPETAL CATMULL-ROM SPLINE & SWEPT-CIRCLE RENDERER                  */
+/* ========================================================================== */
+function evalCentripetalCatmullRom(pts, samplesPerSeg = 14) {
+  if (!pts || pts.length === 0) return [];
+  if (pts.length === 1) return [{ x: pts[0].x, y: pts[0].y, w: pts[0].w }];
+  const out = [];
+  const n = pts.length;
+  const getP = i => pts[Math.max(0, Math.min(n - 1, i))];
+
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = getP(i - 1);
+    const p1 = getP(i);
+    const p2 = getP(i + 1);
+    const p3 = getP(i + 2);
+
+    const d01 = Math.max(1e-4, Math.hypot(p1.x - p0.x, p1.y - p0.y));
+    const d12 = Math.max(1e-4, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+    const d23 = Math.max(1e-4, Math.hypot(p3.x - p2.x, p3.y - p2.y));
+
+    const t0 = 0;
+    const t1 = t0 + Math.sqrt(d01);
+    const t2 = t1 + Math.sqrt(d12);
+    const t3 = t2 + Math.sqrt(d23);
+
+    const steps = Math.max(4, samplesPerSeg);
+    for (let s = 0; s <= steps; s++) {
+      if (i > 0 && s === 0) continue;
+      const u = s / steps;
+      const t = t1 + u * (t2 - t1);
+
+      const lerp2 = (a, b, ta, tb) => {
+        const f = Math.abs(tb - ta) < 1e-6 ? 0 : (t - ta) / (tb - ta);
+        return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+      };
+      const A1 = lerp2(p0, p1, t0, t1);
+      const A2 = lerp2(p1, p2, t1, t2);
+      const A3 = lerp2(p2, p3, t2, t3);
+      const B1 = lerp2(A1, A2, t0, t2);
+      const B2 = lerp2(A2, A3, t1, t3);
+      const C  = lerp2(B1, B2, t1, t2);
+      const w  = p1.w + (p2.w - p1.w) * u;
+      out.push({ x: C.x, y: C.y, w });
+    }
+  }
+  return out;
+}
+
+// Smooth Offscreen Swept-Circle Envelope Renderer (zero bowties or jagged edges)
+let offscreenCanvas = null;
+let offscreenCtx = null;
+function ensureOffscreen(w, h) {
+  if (!offscreenCanvas) {
+    offscreenCanvas = document.createElement('canvas');
+    offscreenCtx = offscreenCanvas.getContext('2d');
+  }
+  if (offscreenCanvas.width !== w || offscreenCanvas.height !== h) {
+    offscreenCanvas.width = w;
+    offscreenCanvas.height = h;
+  }
+  return offscreenCtx;
+}
+
+// Shared swept-circle envelope filler: connects every circle pair with exact outer bitangent quads
+function fillSweptCircleEnvelope(ctx, pts) {
+  if (!pts || pts.length === 0) return;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const r = Math.max(0.6, p.r);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (i < pts.length - 1) {
+      const q = pts[i + 1];
+      const r2 = Math.max(0.6, q.r);
+      const dx = q.x - p.x;
+      const dy = q.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d > Math.abs(r - r2) + 1e-3) {
+        const baseAngle = Math.atan2(dy, dx);
+        const cosA = Math.max(-1, Math.min(1, (r - r2) / d));
+        const spread = Math.acos(cosA);
+        const a1 = baseAngle + spread;
+        const a2 = baseAngle - spread;
+
+        ctx.beginPath();
+        ctx.moveTo(p.x + r * Math.cos(a1), p.y + r * Math.sin(a1));
+        ctx.lineTo(q.x + r2 * Math.cos(a1), q.y + r2 * Math.sin(a1));
+        ctx.lineTo(q.x + r2 * Math.cos(a2), q.y + r2 * Math.sin(a2));
+        ctx.lineTo(p.x + r * Math.cos(a2), p.y + r * Math.sin(a2));
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+}
+
+function drawSweptCircleStroke(targetCtx, screenPts, color, alpha = 0.42) {
+  if (!screenPts || screenPts.length === 0) return;
+  const cw = targetCtx.canvas.width;
+  const ch = targetCtx.canvas.height;
+  const dpr = window.devicePixelRatio || 1;
+  const octx = ensureOffscreen(cw, ch);
+  octx.setTransform(1, 0, 0, 1, 0, 0);
+  octx.clearRect(0, 0, cw, ch);
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  octx.fillStyle = color;
+
+  fillSweptCircleEnvelope(octx, screenPts);
+
+  targetCtx.save();
+  targetCtx.setTransform(1, 0, 0, 1, 0, 0);
+  targetCtx.globalAlpha = alpha;
+  targetCtx.drawImage(offscreenCanvas, 0, 0);
+  targetCtx.restore();
+}
+
+/* ========================================================================== */
+/* 4. UNIFIED 1:1 CANVAS ENGINE (RESIZE, MOUSE, CURSOR-ANCHORED ZOOM)         */
+/* ========================================================================== */
+function syncCanvasSize(canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(1, rect.width);
+  const h = Math.max(1, rect.height);
+  const dpr = window.devicePixelRatio || 1;
+  const tw = Math.max(1, Math.round(w * dpr));
+  const th = Math.max(1, Math.round(h * dpr));
+  if (canvas.width !== tw || canvas.height !== th) {
+    canvas.width = tw;
+    canvas.height = th;
+  }
+  return { w, h, dpr };
+}
+
+function getCanvasMouse(canvas, e) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+
+function worldToScreen(view, wx, wy) {
+  return { x: view.offsetX + wx * view.scale, y: view.offsetY - wy * view.scale };
+}
+function screenToWorld(view, sx, sy) {
+  return { x: (sx - view.offsetX) / view.scale, y: (view.offsetY - sy) / view.scale };
+}
+
+function zoomViewAt(view, sx, sy, factor, minScale = 0.2, maxScale = 40) {
+  const before = screenToWorld(view, sx, sy);
+  view.scale = Math.max(minScale, Math.min(maxScale, view.scale * factor));
+  view.offsetX = sx - before.x * view.scale;
+  view.offsetY = sy + before.y * view.scale;
+}
+
+/* ========================================================================== */
+/* 5. WORD WRAPPING & TEXT LAYOUT ENGINE                                      */
+/* ========================================================================== */
+function getStrokeWidthMm(wNorm, pen, lineWidthPercent = 100) {
+  const base = pen.minWidth + Math.max(0, Math.min(1, wNorm)) * (pen.maxWidth - pen.minWidth);
+  return base * (Math.max(10, Math.min(100, lineWidthPercent)) / 100);
+}
+
+// Compute max natural width (mm) of a box's font if unscaled, to auto-cap Line Width (%)
+function autoClampBoxLineWidth(box) {
+  if (!box) return;
+  const pen = getActivePen();
+  const font = getFontById(box.fontId);
+  // Natural width scales gently with capHeight relative to 10mm reference
+  const scaleFactor = box.capHeight / 10;
+  let maxNatural = 0;
+  for (const ch in font.characters) {
+    const c = font.characters[ch];
+    if (!c || !c.strokes) continue;
+    for (const s of c.strokes) {
+      for (const pt of s) {
+        const wMm = (pen.minWidth + pt.w * (pen.maxWidth - pen.minWidth)) * scaleFactor;
+        if (wMm > maxNatural) maxNatural = wMm;
+      }
+    }
+  }
+  if (maxNatural > pen.maxWidth && maxNatural > 0) {
+    const maxAllowedPct = Math.max(10, Math.min(100, Math.floor((pen.maxWidth / maxNatural) * 100)));
+    if (box.lineWidthPercent > maxAllowedPct) {
+      box.lineWidthPercent = maxAllowedPct;
+    }
+  }
+}
+
+function layoutTextBox(box) {
+  const font = getFontById(box.fontId);
+  const scale = box.capHeight / (font.capHeight || 100);
+  const letterSp = isFinite(box.letterSpacing) ? box.letterSpacing : 0.4;
+  const spaceW = isFinite(box.spaceSpacing) && box.spaceSpacing > 0 ? box.spaceSpacing : box.capHeight * 0.45;
+  const tabW = isFinite(box.tabSpacing) && box.tabSpacing > 0 ? box.tabSpacing : spaceW * 4;
+  const lineH = box.capHeight * (isFinite(box.lineSpacing) ? box.lineSpacing : 1.45);
+  const maxW = Math.max(5, box.w);
+
+  // Flatten runs into character-with-style array split by explicit newlines
+  const paragraphs = [[]];
+  for (const run of (box.runs || [])) {
+    const str = run.text || '';
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (ch === '\n') {
+        paragraphs.push([]);
+      } else {
+        paragraphs[paragraphs.length - 1].push({ ch, italic: !!run.italic });
+      }
+    }
+  }
+
+  const charAdv = ch => {
+    if (ch === ' ') return spaceW;
+    if (ch === '\t') return tabW;
+    const g = font.characters[ch];
+    return g ? g.advance * scale : box.capHeight * 0.55;
+  };
+
+  // Word-wrap each paragraph into visual lines
+  const lines = [];
+  for (const para of paragraphs) {
+    if (para.length === 0) {
+      lines.push([]);
+      continue;
+    }
+    // Tokenize into words, spaces, and tabs
+    const tokens = [];
+    let curWord = [];
+    for (const item of para) {
+      if (item.ch === ' ' || item.ch === '\t') {
+        if (curWord.length) { tokens.push({ type: 'word', items: curWord }); curWord = []; }
+        tokens.push({ type: item.ch === '\t' ? 'tab' : 'space', items: [item] });
+      } else {
+        curWord.push(item);
+      }
+    }
+    if (curWord.length) tokens.push({ type: 'word', items: curWord });
+
+    let curLine = [];
+    let curX = 0;
+
+    const measureWord = items => {
+      let w = 0;
+      for (let i = 0; i < items.length; i++) {
+        w += charAdv(items[i].ch);
+        if (i < items.length - 1) w += letterSp;
+      }
+      return w;
+    };
+
+    for (const tok of tokens) {
+      if (tok.type === 'space' || tok.type === 'tab') {
+        const w = tok.type === 'tab' ? tabW : spaceW;
+        // Don't leave leading spaces at start of wrapped line (tabs are kept)
+        if (tok.type === 'space' && curLine.length === 0) continue;
+        if (curX + w > maxW && curLine.length > 0) {
+          lines.push(curLine);
+          curLine = [];
+          curX = 0;
+          if (tok.type === 'tab') {
+            curLine.push({ ch: '\t', italic: false, x: 0, adv: tabW });
+            curX = tabW;
+          }
+        } else {
+          curLine.push({ ch: tok.items[0].ch, italic: false, x: curX, adv: w });
+          curX += w;
+        }
+      } else {
+        const wordW = measureWord(tok.items);
+        if (curLine.length > 0 && curX + wordW > maxW) {
+          // Wrap whole word to next line
+          lines.push(curLine);
+          curLine = [];
+          curX = 0;
+        }
+        // Place word; only break mid-word if the single word itself exceeds maxW
+        for (let i = 0; i < tok.items.length; i++) {
+          const item = tok.items[i];
+          const adv = charAdv(item.ch);
+          if (curLine.length > 0 && curX + adv > maxW) {
+            lines.push(curLine);
+            curLine = [];
+            curX = 0;
+          }
+          curLine.push({ ch: item.ch, italic: item.italic, x: curX, adv });
+          curX += adv + letterSp;
+        }
+      }
+    }
+    lines.push(curLine);
+  }
+
+  // Convert to placed characters in box-local coordinates (origin at box top-left, y going down for layout then converted to math y)
+  const placed = [];
+  for (let li = 0; li < lines.length; li++) {
+    const baselineFromTop = box.capHeight + li * lineH;
+    const overflow = baselineFromTop > box.h + 1;
+    for (const item of lines[li]) {
+      if (item.ch === ' ' || item.ch === '\t') continue;
+      placed.push({
+        ch: item.ch,
+        italic: item.italic,
+        lx: item.x,
+        ly: box.h - baselineFromTop, // local math Y (0 = bottom of box, box.h = top of box)
+        overflow
+      });
+    }
+  }
+  return { placed, scale, font, overflow: lines.length > 0 && (box.capHeight + (lines.length - 1) * lineH) > box.h + 1 };
+}
+
+// Convert box-local (lx, ly) to paper coordinates (px, py) with box rotation around box center
+function boxLocalToPaper(box, lx, ly) {
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  const dx = lx - box.w / 2;
+  const dy = ly - box.h / 2;
+  const rad = (box.rotation || 0) * Math.PI / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return {
+    x: cx + dx * cos - dy * sin,
+    y: cy + dx * sin + dy * cos
+  };
+}
+
+function paperToBoxLocal(box, px, py) {
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  const dx = px - cx;
+  const dy = py - cy;
+  const rad = -(box.rotation || 0) * Math.PI / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return {
+    lx: box.w / 2 + dx * cos - dy * sin,
+    ly: box.h / 2 + dx * sin + dy * cos
+  };
+}
+
+/* ========================================================================== */
+/* 6. FAST 60 FPS BITMAP CACHE FOR PAPER LAYOUT                               */
+/* ========================================================================== */
+const charBitmapCache = new Map();
+function invalidateCharCache() { charBitmapCache.clear(); }
+
+function getCharBitmap(font, ch, italic, italicAngle, capHeight, pen, lineWidthPercent) {
+  const key = `${font.id}|${ch}|${italic?1:0}|${italicAngle}|${capHeight.toFixed(1)}|${pen.id}|${pen.minWidth}|${pen.maxWidth}|${lineWidthPercent}`;
+  if (charBitmapCache.has(key)) return charBitmapCache.get(key);
+
+  const g = font.characters[ch];
+  if (!g || !g.strokes || g.strokes.length === 0) return null;
+
+  const scale = capHeight / (font.capHeight || 100);
+  const shear = italic ? Math.tan((italicAngle || 14) * Math.PI / 180) : 0;
+  const padMm = pen.maxWidth + 2;
+
+  // Sample smoothly and compute tight bounds so flourishes never clip
+  const allStrokePts = [];
+  let minXM = 0;
+  let maxXM = Math.max(capHeight * 0.8, g.advance * scale) + Math.abs(shear) * capHeight;
+  let minYM = -capHeight * 0.4;
+  let maxYM = capHeight * 1.1;
+
+  for (const stroke of g.strokes) {
+    const sampled = evalCentripetalCatmullRom(stroke, 16);
+    const mmPts = [];
+    for (let i = 0; i < sampled.length; i++) {
+      const p = sampled[i];
+      const xm = p.x * scale + p.y * scale * shear;
+      const ym = p.y * scale;
+      const rMm = Math.max(0.05, getStrokeWidthMm(p.w, pen, lineWidthPercent) * 0.5);
+      mmPts.push({ xm, ym, rMm });
+      if (xm - rMm < minXM) minXM = xm - rMm;
+      if (xm + rMm > maxXM) maxXM = xm + rMm;
+      if (ym - rMm < minYM) minYM = ym - rMm;
+      if (ym + rMm > maxYM) maxYM = ym + rMm;
+    }
+    if (mmPts.length > 0) allStrokePts.push(mmPts);
+  }
+
+  const originXMm = -minXM + padMm;
+  const originYMm = maxYM + padMm;
+  const wMm = (maxXM - minXM) + padMm * 2;
+  const hMm = (maxYM - minYM) + padMm * 2;
+
+  // High-resolution adaptive px/mm (capped to avoid oversized canvases on very tall text)
+  let pxPerMm = Math.max(6, Math.min(16, 160 / Math.max(4, capHeight)));
+  const maxDim = Math.max(wMm, hMm) * pxPerMm;
+  if (maxDim > 900) pxPerMm = 900 / Math.max(wMm, hMm);
+
+  const c = document.createElement('canvas');
+  c.width = Math.max(8, Math.ceil(wMm * pxPerMm));
+  c.height = Math.max(8, Math.ceil(hMm * pxPerMm));
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0f172a';
+
+  for (const mmPts of allStrokePts) {
+    const screenPts = mmPts.map(p => ({
+      x: (originXMm + p.xm) * pxPerMm,
+      y: (originYMm - p.ym) * pxPerMm,
+      r: Math.max(0.6, p.rMm * pxPerMm)
+    }));
+    fillSweptCircleEnvelope(ctx, screenPts);
+  }
+
+  const entry = { canvas: c, originXMm, originYMm, pxPerMm, wMm, hMm };
+  if (charBitmapCache.size > 600) charBitmapCache.clear();
+  charBitmapCache.set(key, entry);
+  return entry;
+}
+
+/* ========================================================================== */
+/* 7. PAPER LAYOUT CANVAS (UNIFIED 1:1 COORDS & CURSOR-ANCHORED ZOOM)         */
+/* ========================================================================== */
+const layoutView = { offsetX: 80, offsetY: 440, scale: 2.0, panMode: false };
+let layoutInteraction = null;
+let spaceHeld = false;
+
+const PLOT_ORIGIN_LABELS = {
+  'first-stroke': 'First Line Drawn (Stroke 1 Start)',
+  'paper-bl': 'Paper Corner — Bottom-Left',
+  'paper-br': 'Paper Corner — Bottom-Right',
+  'paper-tl': 'Paper Corner — Top-Left',
+  'paper-tr': 'Paper Corner — Top-Right',
+  'plate-bl': 'Build Plate Corner — Bottom-Left',
+  'plate-br': 'Build Plate Corner — Bottom-Right',
+  'plate-tl': 'Build Plate Corner — Top-Left',
+  'plate-tr': 'Build Plate Corner — Top-Right'
+};
+
+function getPaperOriginOnPlate() {
+  return {
+    x: (state.machine.plateWidth - state.machine.paperWidth) / 2,
+    y: (state.machine.plateHeight - state.machine.paperHeight) / 2
+  };
+}
+
+function getFirstStrokeStartOnPlate() {
+  const po = getPaperOriginOnPlate();
+  for (const box of state.textBoxes) {
+    const laid = layoutTextBox(box);
+    const shear = Math.tan((box.italicAngle || 14) * Math.PI / 180);
+    for (const item of laid.placed) {
+      if (item.overflow) continue;
+      const g = laid.font.characters[item.ch];
+      if (!g || !g.strokes || g.strokes.length === 0) continue;
+      const s = g.strokes.find(st => st && st.length >= 2);
+      if (!s) continue;
+      const p = s[0];
+      const lx = item.lx + p.x * laid.scale + (item.italic ? p.y * laid.scale * shear : 0);
+      const ly = item.ly + p.y * laid.scale;
+      const paperPt = boxLocalToPaper(box, lx, ly);
+      return { x: po.x + paperPt.x, y: po.y + paperPt.y };
+    }
+  }
+  return { x: po.x, y: po.y };
+}
+
+function getPlotOriginPlateCoords(plan = null) {
+  const key = state.machine.plotOrigin || 'first-stroke';
+  const po = getPaperOriginOnPlate();
+  const pw = state.machine.plateWidth;
+  const ph = state.machine.plateHeight;
+  const papW = state.machine.paperWidth;
+  const papH = state.machine.paperHeight;
+  switch (key) {
+    case 'paper-bl': return { x: po.x, y: po.y, key };
+    case 'paper-br': return { x: po.x + papW, y: po.y, key };
+    case 'paper-tl': return { x: po.x, y: po.y + papH, key };
+    case 'paper-tr': return { x: po.x + papW, y: po.y + papH, key };
+    case 'plate-bl': return { x: 0, y: 0, key };
+    case 'plate-br': return { x: pw, y: 0, key };
+    case 'plate-tl': return { x: 0, y: ph, key };
+    case 'plate-tr': return { x: pw, y: ph, key };
+    case 'first-stroke':
+    default:
+      if (plan && plan.strokes && plan.strokes.length > 0 && plan.strokes[0].length > 0) {
+        return { x: plan.strokes[0][0].x, y: plan.strokes[0][0].y, key: 'first-stroke' };
+      }
+      const fs = getFirstStrokeStartOnPlate();
+      return { x: fs.x, y: fs.y, key: 'first-stroke' };
+  }
+}
+
+function drawPlotOriginMarker(ctx, view, ox, oy, labelText) {
+  const sp = worldToScreen(view, ox, oy);
+  ctx.save();
+  ctx.strokeStyle = '#22c55e';
+  ctx.fillStyle = 'rgba(34, 197, 94, 0.22)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(sp.x, sp.y, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(sp.x - 11, sp.y);
+  ctx.lineTo(sp.x + 11, sp.y);
+  ctx.moveTo(sp.x, sp.y - 11);
+  ctx.lineTo(sp.x, sp.y + 11);
+  ctx.stroke();
+  if (labelText) {
+    ctx.font = 'bold 10px ui-monospace, monospace';
+    ctx.textAlign = 'left';
+    const tw = ctx.measureText(labelText).width;
+    const lx = sp.x + 11;
+    const ly = sp.y - 9;
+    ctx.fillStyle = 'rgba(13, 16, 23, 0.85)';
+    ctx.fillRect(lx - 3, ly - 9, tw + 6, 13);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillText(labelText, lx, ly + 1);
+  }
+  ctx.restore();
+}
+
+function fitLayoutView() {
+  const canvas = document.getElementById('layout-canvas');
+  const { w, h } = syncCanvasSize(canvas);
+  const pw = state.machine.plateWidth;
+  const ph = state.machine.plateHeight;
+  const pad = 44;
+  const s = Math.min((w - pad * 2) / pw, (h - pad * 2) / ph);
+  layoutView.scale = Math.max(0.3, s);
+  layoutView.offsetX = (w - pw * layoutView.scale) / 2;
+  layoutView.offsetY = (h + ph * layoutView.scale) / 2;
+  renderLayoutCanvas();
+}
+
+function renderLayoutCanvas() {
+  const canvas = document.getElementById('layout-canvas');
+  if (!canvas || document.getElementById('workspace-layout').classList.contains('hidden')) return;
+  const { w, h, dpr } = syncCanvasSize(canvas);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  document.getElementById('layout-zoom-label').textContent = Math.round(layoutView.scale * 40) + '%';
+
+  const pw = state.machine.plateWidth;
+  const ph = state.machine.plateHeight;
+  const p0 = worldToScreen(layoutView, 0, ph);
+  const p1 = worldToScreen(layoutView, pw, 0);
+
+  // Build Plate background
+  ctx.fillStyle = '#141923';
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
+  ctx.strokeRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
+
+  // 10mm grid on plate
+  ctx.strokeStyle = 'rgba(148,163,184,0.1)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = 0; x <= pw; x += 10) {
+    const a = worldToScreen(layoutView, x, 0);
+    const b = worldToScreen(layoutView, x, ph);
+    ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+  }
+  for (let y = 0; y <= ph; y += 10) {
+    const a = worldToScreen(layoutView, 0, y);
+    const b = worldToScreen(layoutView, pw, y);
+    ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+  }
+  ctx.stroke();
+
+  // Ruler labels
+  ctx.fillStyle = '#64748b';
+  ctx.font = '10px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  for (let x = 0; x <= pw; x += 20) {
+    const pt = worldToScreen(layoutView, x, 0);
+    ctx.fillText(x + '', pt.x, pt.y + 13);
+  }
+  ctx.textAlign = 'right';
+  for (let y = 0; y <= ph; y += 20) {
+    const pt = worldToScreen(layoutView, 0, y);
+    ctx.fillText(y + '', pt.x - 6, pt.y + 3);
+  }
+
+  // Paper Sheet
+  const po = getPaperOriginOnPlate();
+  const pp0 = worldToScreen(layoutView, po.x, po.y + state.machine.paperHeight);
+  const pp1 = worldToScreen(layoutView, po.x + state.machine.paperWidth, po.y);
+  ctx.fillStyle = '#f8fafc';
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 14;
+  ctx.fillRect(pp0.x, pp0.y, pp1.x - pp0.x, pp1.y - pp0.y);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(pp0.x, pp0.y, pp1.x - pp0.x, pp1.y - pp0.y);
+
+  // Text Border Margin
+  const m = state.machine.textBorderMargin || 0;
+  if (m > 0 && state.machine.paperWidth > m * 2 && state.machine.paperHeight > m * 2) {
+    const bm0 = worldToScreen(layoutView, po.x + m, po.y + state.machine.paperHeight - m);
+    const bm1 = worldToScreen(layoutView, po.x + state.machine.paperWidth - m, po.y + m);
+    ctx.save();
+    ctx.setLineDash([5, 5]);
+    ctx.strokeStyle = 'rgba(37, 99, 235, 0.35)';
+    ctx.strokeRect(bm0.x, bm0.y, bm1.x - bm0.x, bm1.y - bm0.y);
+    ctx.restore();
+  }
+
+  // Render Text Boxes (with rotation)
+  const pen = getActivePen();
+  for (const box of state.textBoxes) {
+    const isSel = box.id === state.selectedBoxId;
+    const laid = layoutTextBox(box);
+    const centerPlate = { x: po.x + box.x + box.w / 2, y: po.y + box.y + box.h / 2 };
+    const centerScreen = worldToScreen(layoutView, centerPlate.x, centerPlate.y);
+    const boxWpx = box.w * layoutView.scale;
+    const boxHpx = box.h * layoutView.scale;
+
+    ctx.save();
+    ctx.translate(centerScreen.x, centerScreen.y);
+    ctx.rotate(-(box.rotation || 0) * Math.PI / 180);
+
+    // Box border
+    ctx.strokeStyle = isSel ? '#2563eb' : 'rgba(100,116,139,0.45)';
+    ctx.lineWidth = isSel ? 1.8 : 1;
+    if (!isSel) ctx.setLineDash([4, 3]);
+    ctx.strokeRect(-boxWpx / 2, -boxHpx / 2, boxWpx, boxHpx);
+    ctx.setLineDash([]);
+
+    // Clip text inside box
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-boxWpx / 2, -boxHpx / 2, boxWpx, boxHpx);
+    ctx.clip();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    for (const p of laid.placed) {
+      const bmp = getCharBitmap(laid.font, p.ch, p.italic, box.italicAngle, box.capHeight, pen, box.lineWidthPercent);
+      if (!bmp) continue;
+      const sx = (p.lx - box.w / 2 - bmp.originXMm) * layoutView.scale;
+      const sy = (box.h / 2 - p.ly - bmp.originYMm) * layoutView.scale;
+      ctx.drawImage(bmp.canvas, sx, sy, bmp.wMm * layoutView.scale, bmp.hMm * layoutView.scale);
+    }
+    ctx.restore();
+
+    // Overflow indicator
+    if (laid.overflow) {
+      ctx.fillStyle = '#ef4444';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('Overflow', boxWpx / 2 - 4, boxHpx / 2 - 4);
+    }
+
+    // Handles for selected box
+    if (isSel) {
+      const handles = getLocalHandlePositions(boxWpx, boxHpx);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = 1.6;
+      for (const hKey in handles) {
+        const hp = handles[hKey];
+        if (hKey === 'rot') {
+          ctx.beginPath();
+          ctx.moveTo(0, -boxHpx / 2);
+          ctx.lineTo(hp.x, hp.y);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(hp.x, hp.y, 6, 0, Math.PI * 2);
+          ctx.fillStyle = '#2563eb';
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#2563eb';
+        } else {
+          ctx.fillRect(hp.x - 4, hp.y - 4, 8, 8);
+          ctx.strokeRect(hp.x - 4, hp.y - 4, 8, 8);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  // Show the active Plot Start (Home X0 Y0) marker
+  const origin = getPlotOriginPlateCoords();
+  drawPlotOriginMarker(ctx, layoutView, origin.x, origin.y, 'START (0,0)');
+}
+
+function getLocalHandlePositions(wPx, hPx) {
+  const hw = wPx / 2, hh = hPx / 2;
+  return {
+    nw: { x: -hw, y: -hh }, n: { x: 0, y: -hh }, ne: { x: hw, y: -hh },
+    e:  { x: hw,  y: 0 },   se: { x: hw, y: hh }, s: { x: 0, y: hh },
+    sw: { x: -hw, y: hh },  w: { x: -hw, y: 0 },
+    rot: { x: 0, y: -hh - 24 }
+  };
+}
+
+function hitTestLayout(sx, sy) {
+  const po = getPaperOriginOnPlate();
+  const sel = getSelectedBox();
+  // Check selected box handles first
+  if (sel) {
+    const cScreen = worldToScreen(layoutView, po.x + sel.x + sel.w / 2, po.y + sel.y + sel.h / 2);
+    const dx = sx - cScreen.x;
+    const dy = sy - cScreen.y;
+    const rad = (sel.rotation || 0) * Math.PI / 180;
+    const lx = dx * Math.cos(rad) - dy * Math.sin(rad);
+    const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
+    const handles = getLocalHandlePositions(sel.w * layoutView.scale, sel.h * layoutView.scale);
+    for (const key in handles) {
+      const hp = handles[key];
+      if (Math.hypot(lx - hp.x, ly - hp.y) <= 10) {
+        return { type: key === 'rot' ? 'rotate' : 'resize', handle: key, box: sel };
+      }
+    }
+  }
+  // Check box bodies (topmost first)
+  const wPt = screenToWorld(layoutView, sx, sy);
+  const px = wPt.x - po.x;
+  const py = wPt.y - po.y;
+  for (let i = state.textBoxes.length - 1; i >= 0; i--) {
+    const b = state.textBoxes[i];
+    const loc = paperToBoxLocal(b, px, py);
+    if (loc.lx >= 0 && loc.lx <= b.w && loc.ly >= 0 && loc.ly <= b.h) {
+      return { type: 'move', box: b };
+    }
+  }
+  return null;
+}
+
+function setupLayoutCanvasEvents() {
+  const canvas = document.getElementById('layout-canvas');
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const m = getCanvasMouse(canvas, e);
+    const factor = Math.exp(-e.deltaY * 0.0018);
+    zoomViewAt(layoutView, m.x, m.y, factor, 0.4, 25);
+    renderLayoutCanvas();
+  }, { passive: false });
+
+  canvas.addEventListener('mousedown', e => {
+    const m = getCanvasMouse(canvas, e);
+    if (e.button === 1 || spaceHeld || layoutView.panMode) {
+      layoutInteraction = { mode: 'pan', startX: m.x, startY: m.y, ox: layoutView.offsetX, oy: layoutView.offsetY };
+      return;
+    }
+    if (e.button !== 0) return;
+    const hit = hitTestLayout(m.x, m.y);
+    if (!hit) {
+      state.selectedBoxId = null;
+      syncBoxInspectorUI();
+      renderLayoutCanvas();
+      return;
+    }
+    state.selectedBoxId = hit.box.id;
+    syncBoxInspectorUI();
+    const wPt = screenToWorld(layoutView, m.x, m.y);
+    const po = getPaperOriginOnPlate();
+    layoutInteraction = {
+      mode: hit.type,
+      handle: hit.handle,
+      box: hit.box,
+      startPaperX: wPt.x - po.x,
+      startPaperY: wPt.y - po.y,
+      orig: { x: hit.box.x, y: hit.box.y, w: hit.box.w, h: hit.box.h, rotation: hit.box.rotation || 0 }
+    };
+    renderLayoutCanvas();
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (!layoutInteraction) return;
+    const m = getCanvasMouse(canvas, e);
+    if (layoutInteraction.mode === 'pan') {
+      layoutView.offsetX = layoutInteraction.ox + (m.x - layoutInteraction.startX);
+      layoutView.offsetY = layoutInteraction.oy + (m.y - layoutInteraction.startY);
+      renderLayoutCanvas();
+      return;
+    }
+    const po = getPaperOriginOnPlate();
+    const wPt = screenToWorld(layoutView, m.x, m.y);
+    const px = wPt.x - po.x;
+    const py = wPt.y - po.y;
+    const box = layoutInteraction.box;
+    const orig = layoutInteraction.orig;
+
+    if (layoutInteraction.mode === 'move') {
+      box.x = Math.round((orig.x + (px - layoutInteraction.startPaperX)) * 2) / 2;
+      box.y = Math.round((orig.y + (py - layoutInteraction.startPaperY)) * 2) / 2;
+    } else if (layoutInteraction.mode === 'rotate') {
+      const cx = orig.x + orig.w / 2;
+      const cy = orig.y + orig.h / 2;
+      const angleRad = Math.atan2(py - cy, px - cx);
+      let deg = Math.round((angleRad * 180 / Math.PI) - 90);
+      if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+      box.rotation = deg;
+    } else if (layoutInteraction.mode === 'resize') {
+      // Transform pointer delta into box's rotated local space
+      const dxW = px - layoutInteraction.startPaperX;
+      const dyW = py - layoutInteraction.startPaperY;
+      const rad = -(orig.rotation || 0) * Math.PI / 180;
+      const dlx = dxW * Math.cos(rad) - dyW * Math.sin(rad);
+      const dly = dxW * Math.sin(rad) + dyW * Math.cos(rad);
+      const h = layoutInteraction.handle;
+      let nw = orig.w, nh = orig.h, nx = orig.x, ny = orig.y;
+      if (h.includes('e')) nw = Math.max(15, orig.w + dlx);
+      if (h.includes('w')) { nw = Math.max(15, orig.w - dlx); nx = orig.x + (orig.w - nw); }
+      if (h.includes('n')) nh = Math.max(12, orig.h + dly);
+      if (h.includes('s')) { nh = Math.max(12, orig.h - dly); ny = orig.y + (orig.h - nh); }
+      box.x = Math.round(nx * 2) / 2;
+      box.y = Math.round(ny * 2) / 2;
+      box.w = Math.round(nw * 2) / 2;
+      box.h = Math.round(nh * 2) / 2;
+    }
+    syncBoxNumericFields();
+    renderLayoutCanvas();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (layoutInteraction) {
+      layoutInteraction = null;
+      saveAllState();
+    }
+  });
+}
+
+function toggleLayoutPanMode() {
+  layoutView.panMode = !layoutView.panMode;
+  document.getElementById('layout-pan-btn').classList.toggle('active-toggle', layoutView.panMode);
+}
+
+/* ========================================================================== */
+/* 8. RICH TEXT EDITOR (ITALIC BUTTON + TAB + NO BOLD)                        */
+/* ========================================================================== */
+function runsToHtml(runs) {
+  let html = '';
+  for (const r of (runs || [])) {
+    const esc = (r.text || '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br>');
+    html += r.italic ? `<i>${esc}</i>` : esc;
+  }
+  return html;
+}
+
+function htmlNodeToRuns(root) {
+  const runs = [];
+  function walk(node, isItalic) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (node.nodeValue) runs.push({ text: node.nodeValue, italic: isItalic });
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      const tag = node.tagName.toUpperCase();
+      if (tag === 'BR') {
+        runs.push({ text: '\n', italic: isItalic });
+        return;
+      }
+      const nextItalic = isItalic || tag === 'I' || tag === 'EM' || (node.style && node.style.fontStyle === 'italic');
+      const isBlock = (tag === 'DIV' || tag === 'P') && node !== root;
+      if (isBlock && runs.length > 0 && !runs[runs.length - 1].text.endsWith('\n')) {
+        runs.push({ text: '\n', italic: isItalic });
+      }
+      for (const child of node.childNodes) walk(child, nextItalic);
+    }
+  }
+  walk(root, false);
+  // Merge adjacent runs with same italic
+  const merged = [];
+  for (const r of runs) {
+    if (merged.length && merged[merged.length - 1].italic === r.italic) {
+      merged[merged.length - 1].text += r.text;
+    } else {
+      merged.push({ text: r.text, italic: r.italic });
+    }
+  }
+  return merged;
+}
+
+function updateItalicButtonState() {
+  const ed = document.getElementById('rich-text-editor');
+  const btn = document.getElementById('btn-italic');
+  let active = false;
+  if (document.activeElement === ed) {
+    try { active = document.queryCommandState('italic'); } catch (e) {}
+  }
+  btn.classList.toggle('italic-active', active);
+}
+
+function toggleItalicMode() {
+  const ed = document.getElementById('rich-text-editor');
+  ed.focus();
+  document.execCommand('italic', false, null);
+  syncRunsFromEditor();
+  updateItalicButtonState();
+}
+
+function syncRunsFromEditor() {
+  const box = getSelectedBox();
+  if (!box) return;
+  const ed = document.getElementById('rich-text-editor');
+  // Strip any bold tags
+  ed.querySelectorAll('b, strong').forEach(el => {
+    const frag = document.createDocumentFragment();
+    while (el.firstChild) frag.appendChild(el.firstChild);
+    el.parentNode.replaceChild(frag, el);
+  });
+  box.runs = htmlNodeToRuns(ed);
+  renderLayoutCanvas();
+  saveAllState();
+}
+
+function setupRichEditorEvents() {
+  const ed = document.getElementById('rich-text-editor');
+  ed.addEventListener('keydown', e => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      document.execCommand('insertText', false, '\t');
+      syncRunsFromEditor();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+      e.preventDefault();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+      e.preventDefault();
+      toggleItalicMode();
+      return;
+    }
+  });
+  ed.addEventListener('input', () => {
+    syncRunsFromEditor();
+    updateItalicButtonState();
+  });
+  ed.addEventListener('keyup', updateItalicButtonState);
+  ed.addEventListener('mouseup', updateItalicButtonState);
+  ed.addEventListener('focus', updateItalicButtonState);
+  ed.addEventListener('blur', () => document.getElementById('btn-italic').classList.remove('italic-active'));
+  ed.addEventListener('paste', e => {
+    e.preventDefault();
+    const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+    document.execCommand('insertText', false, text);
+    syncRunsFromEditor();
+  });
+}
+
+/* ========================================================================== */
+/* 9. CUSTOM FONT EDITOR CANVAS & INTERACTIONS                                */
+/* ========================================================================== */
+const fontView = { offsetX: 160, offsetY: 420, scale: 3.4 };
+let fontInteraction = null;
+
+function getEditorFont() { return getFontById(state.editor.fontId); }
+function getEditorCharData() {
+  const font = getEditorFont();
+  const ch = state.editor.char;
+  if (!font.characters[ch]) font.characters[ch] = { advance: 60, strokes: [] };
+  return font.characters[ch];
+}
+
+function fitFontView() {
+  const canvas = document.getElementById('font-canvas');
+  const { w, h } = syncCanvasSize(canvas);
+  const s = Math.min(w / 180, h / 190);
+  fontView.scale = Math.max(1.2, s);
+  fontView.offsetX = w * 0.34;
+  fontView.offsetY = h * 0.68;
+  renderFontCanvas();
+}
+
+function renderFontCanvas() {
+  const canvas = document.getElementById('font-canvas');
+  if (!canvas || document.getElementById('workspace-font').classList.contains('hidden')) return;
+  const { w, h, dpr } = syncCanvasSize(canvas);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  document.getElementById('fe-zoom-label').textContent = Math.round(fontView.scale * 30) + '%';
+
+  const font = getEditorFont();
+  const chData = getEditorCharData();
+  const pen = getActivePen();
+  const capMm = state.editor.previewCapMm || 10;
+  const mmPerUnit = capMm / (font.capHeight || 100);
+  const pxPerMm = fontView.scale / mmPerUnit;
+
+  // Grid (10 units)
+  ctx.strokeStyle = 'rgba(148,163,184,0.08)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  const tl = screenToWorld(fontView, 0, 0);
+  const br = screenToWorld(fontView, w, h);
+  for (let gx = Math.floor(tl.x / 10) * 10; gx <= br.x; gx += 10) {
+    const sx = worldToScreen(fontView, gx, 0).x;
+    ctx.moveTo(sx, 0); ctx.lineTo(sx, h);
+  }
+  for (let gy = Math.floor(br.y / 10) * 10; gy <= tl.y; gy += 10) {
+    const sy = worldToScreen(fontView, 0, gy).y;
+    ctx.moveTo(0, sy); ctx.lineTo(w, sy);
+  }
+  ctx.stroke();
+
+  // Typographic Dimension Guidelines
+  const guides = [
+    { y: font.capHeight, label: `Cap Height (${font.capHeight}u · ${(font.capHeight*mmPerUnit).toFixed(1)}mm)`, color: '#818cf8' },
+    { y: font.xHeight,   label: `X-Height (${font.xHeight}u · ${(font.xHeight*mmPerUnit).toFixed(1)}mm)`,     color: '#38bdf8' },
+    { y: 0,              label: `Baseline (0u · 0.0mm)`,                                                      color: '#22c55e' },
+    { y: font.descender, label: `Descender (${font.descender}u · ${(font.descender*mmPerUnit).toFixed(1)}mm)`, color: '#f43f5e' }
+  ];
+  ctx.font = '11px ui-monospace, monospace';
+  for (const gd of guides) {
+    const sy = worldToScreen(fontView, 0, gd.y).y;
+    ctx.save();
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = gd.color;
+    ctx.globalAlpha = 0.65;
+    ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(w, sy); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = gd.color;
+    ctx.fillText(gd.label, 10, sy - 5);
+  }
+
+  // Left Origin & Advance Width lines
+  const x0 = worldToScreen(fontView, 0, 0).x;
+  ctx.strokeStyle = 'rgba(226,232,240,0.45)';
+  ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0, h); ctx.stroke();
+
+  const xAdv = worldToScreen(fontView, chData.advance, 0).x;
+  ctx.save();
+  ctx.setLineDash([6, 5]);
+  ctx.strokeStyle = '#f59e0b';
+  ctx.beginPath(); ctx.moveTo(xAdv, 0); ctx.lineTo(xAdv, h); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillText(`Advance (${chData.advance}u · ${(chData.advance*mmPerUnit).toFixed(1)}mm)`, xAdv + 6, 18);
+
+  // Helper to draw a stroke (swept circle envelope + spine + arrows + control points)
+  const drawStrokeObj = (pts, color, strokeIdx, isDrawing) => {
+    if (!pts || pts.length === 0) return;
+    const sampled = evalCentripetalCatmullRom(pts, 16);
+    const screenPts = sampled.map(p => {
+      const sp = worldToScreen(fontView, p.x, p.y);
+      const wMm = pen.minWidth + p.w * (pen.maxWidth - pen.minWidth);
+      return { x: sp.x, y: sp.y, r: Math.max(1, (wMm * 0.5) * pxPerMm) };
+    });
+
+    // Smooth shaded swept-circle envelope
+    drawSweptCircleStroke(ctx, screenPts, color, strokeIdx === state.editor.selectedStrokeIdx ? 0.5 : 0.36);
+
+    // Centerline spine
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = strokeIdx === state.editor.selectedStrokeIdx ? 2.6 : 1.8;
+    ctx.beginPath();
+    screenPts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    ctx.stroke();
+
+    // Directional arrows along spline
+    let accum = 0;
+    const arrowEvery = 48;
+    for (let i = 1; i < screenPts.length; i++) {
+      const a = screenPts[i - 1], b = screenPts[i];
+      const seg = Math.hypot(b.x - a.x, b.y - a.y);
+      accum += seg;
+      if (accum >= arrowEvery) {
+        accum = 0;
+        const ang = Math.atan2(b.y - a.y, b.x - a.x);
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        ctx.beginPath();
+        ctx.moveTo(mx, my);
+        ctx.lineTo(mx - 8 * Math.cos(ang - 0.45), my - 8 * Math.sin(ang - 0.45));
+        ctx.moveTo(mx, my);
+        ctx.lineTo(mx - 8 * Math.cos(ang + 0.45), my - 8 * Math.sin(ang + 0.45));
+        ctx.stroke();
+      }
+    }
+
+    // Start label S1, S2...
+    const s0 = worldToScreen(fontView, pts[0].x, pts[0].y);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px ui-monospace, monospace';
+    ctx.fillText('S' + (strokeIdx + 1), s0.x + 10, s0.y - 8);
+
+    // Control Points
+    for (let pi = 0; pi < pts.length; pi++) {
+      const sp = worldToScreen(fontView, pts[pi].x, pts[pi].y);
+      const isSelPt = !isDrawing && strokeIdx === state.editor.selectedStrokeIdx && pi === state.editor.selectedPointIdx;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, isSelPt ? 7.5 : 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = isSelPt ? '#ffffff' : '#0f172a';
+      ctx.fill();
+      ctx.lineWidth = isSelPt ? 3 : 2;
+      ctx.strokeStyle = isSelPt ? '#38bdf8' : color;
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  chData.strokes.forEach((s, idx) => {
+    drawStrokeObj(s, RAINBOW_COLORS[idx % RAINBOW_COLORS.length], idx, false);
+  });
+
+  // In-progress drawing stroke + live cursor preview
+  if (state.editor.tool === 'draw') {
+    const nextColor = RAINBOW_COLORS[chData.strokes.length % RAINBOW_COLORS.length];
+    if (state.editor.drawingStroke && state.editor.drawingStroke.length > 0) {
+      drawStrokeObj(state.editor.drawingStroke, nextColor, chData.strokes.length, true);
+      if (state.editor.cursorWorld) {
+        const last = state.editor.drawingStroke[state.editor.drawingStroke.length - 1];
+        const a = worldToScreen(fontView, last.x, last.y);
+        const b = worldToScreen(fontView, state.editor.cursorWorld.x, state.editor.cursorWorld.y);
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = nextColor;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.restore();
+      }
+    }
+    if (state.editor.cursorWorld) {
+      const cp = worldToScreen(fontView, state.editor.cursorWorld.x, state.editor.cursorWorld.y);
+      ctx.beginPath();
+      ctx.arc(cp.x, cp.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = nextColor;
+      ctx.fill();
+    }
+  }
+}
+
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return Math.hypot(px - x1, py - y1);
+  let t = ((px - x1) * dx + (py - y1) * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function hitTestFontEditor(sx, sy) {
+  const chData = getEditorCharData();
+  const ptHitRadius = 20; // Generous 20px hitbox
+
+  // 1. Line-First Priority: check points on the currently selected stroke first
+  const selS = state.editor.selectedStrokeIdx;
+  if (selS >= 0 && selS < chData.strokes.length) {
+    const pts = chData.strokes[selS];
+    let bestPi = -1, bestD = ptHitRadius;
+    for (let pi = 0; pi < pts.length; pi++) {
+      const sp = worldToScreen(fontView, pts[pi].x, pts[pi].y);
+      const d = Math.hypot(sx - sp.x, sy - sp.y);
+      if (d < bestD) { bestD = d; bestPi = pi; }
+    }
+    if (bestPi !== -1) return { type: 'point', strokeIdx: selS, pointIdx: bestPi };
+  }
+
+  // 2. Check points on all other strokes
+  let bestHit = null, bestDist = ptHitRadius;
+  for (let si = 0; si < chData.strokes.length; si++) {
+    const pts = chData.strokes[si];
+    for (let pi = 0; pi < pts.length; pi++) {
+      const sp = worldToScreen(fontView, pts[pi].x, pts[pi].y);
+      const d = Math.hypot(sx - sp.x, sy - sp.y);
+      if (d < bestDist) { bestDist = d; bestHit = { type: 'point', strokeIdx: si, pointIdx: pi }; }
+    }
+  }
+  if (bestHit) return bestHit;
+
+  // 3. Check stroke splines (line-first selection)
+  let bestStroke = -1, bestSDist = 14;
+  for (let si = 0; si < chData.strokes.length; si++) {
+    const sampled = evalCentripetalCatmullRom(chData.strokes[si], 10);
+    for (let i = 1; i < sampled.length; i++) {
+      const a = worldToScreen(fontView, sampled[i - 1].x, sampled[i - 1].y);
+      const b = worldToScreen(fontView, sampled[i].x, sampled[i].y);
+      const d = distToSegment(sx, sy, a.x, a.y, b.x, b.y);
+      if (d < bestSDist) { bestSDist = d; bestStroke = si; }
+    }
+  }
+  if (bestStroke !== -1) return { type: 'stroke', strokeIdx: bestStroke };
+  return null;
+}
+
+function setupFontCanvasEvents() {
+  const canvas = document.getElementById('font-canvas');
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const m = getCanvasMouse(canvas, e);
+    const factor = Math.exp(-e.deltaY * 0.0018);
+    zoomViewAt(fontView, m.x, m.y, factor, 0.8, 30);
+    renderFontCanvas();
+  }, { passive: false });
+
+  canvas.addEventListener('mousedown', e => {
+    const m = getCanvasMouse(canvas, e);
+    if (e.button === 1 || spaceHeld || state.editor.tool === 'pan') {
+      fontInteraction = { mode: 'pan', startX: m.x, startY: m.y, ox: fontView.offsetX, oy: fontView.offsetY };
+      return;
+    }
+    if (e.button !== 0) return;
+
+    if (state.editor.tool === 'draw') {
+      const wp = screenToWorld(fontView, m.x, m.y);
+      if (!state.editor.drawingStroke) state.editor.drawingStroke = [];
+      state.editor.drawingStroke.push({ x: Math.round(wp.x * 2) / 2, y: Math.round(wp.y * 2) / 2, w: 0.45 });
+      syncFontEditorUI();
+      renderFontCanvas();
+    } else if (state.editor.tool === 'select') {
+      const hit = hitTestFontEditor(m.x, m.y);
+      if (!hit) {
+        state.editor.selectedStrokeIdx = -1;
+        state.editor.selectedPointIdx = -1;
+        syncFontEditorUI();
+        renderFontCanvas();
+        return;
+      }
+      if (hit.type === 'point') {
+        state.editor.selectedStrokeIdx = hit.strokeIdx;
+        state.editor.selectedPointIdx = hit.pointIdx;
+        fontInteraction = { mode: 'drag-point', strokeIdx: hit.strokeIdx, pointIdx: hit.pointIdx };
+      } else {
+        state.editor.selectedStrokeIdx = hit.strokeIdx;
+        state.editor.selectedPointIdx = -1;
+      }
+      syncFontEditorUI();
+      renderFontCanvas();
+    }
+  });
+
+  canvas.addEventListener('dblclick', () => {
+    if (state.editor.tool === 'draw' && state.editor.drawingStroke && state.editor.drawingStroke.length >= 2) {
+      finishDrawingStroke();
+    }
+  });
+
+  canvas.addEventListener('mousemove', e => {
+    const m = getCanvasMouse(canvas, e);
+    if (state.editor.tool === 'draw') {
+      state.editor.cursorWorld = screenToWorld(fontView, m.x, m.y);
+      renderFontCanvas();
+    }
+    if (!fontInteraction) return;
+    if (fontInteraction.mode === 'pan') {
+      fontView.offsetX = fontInteraction.ox + (m.x - fontInteraction.startX);
+      fontView.offsetY = fontInteraction.oy + (m.y - fontInteraction.startY);
+      renderFontCanvas();
+    } else if (fontInteraction.mode === 'drag-point') {
+      const wp = screenToWorld(fontView, m.x, m.y);
+      const chData = getEditorCharData();
+      const pt = chData.strokes[fontInteraction.strokeIdx][fontInteraction.pointIdx];
+      pt.x = Math.round(wp.x * 2) / 2;
+      pt.y = Math.round(wp.y * 2) / 2;
+      invalidateCharCache();
+      renderFontCanvas();
+    }
+  });
+
+  canvas.addEventListener('mouseleave', () => {
+    state.editor.cursorWorld = null;
+    if (state.editor.tool === 'draw') renderFontCanvas();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (fontInteraction) {
+      fontInteraction = null;
+      saveAllState();
+    }
+  });
+}
+
+function setFontTool(tool) {
+  if (state.editor.tool === 'draw' && tool !== 'draw' && state.editor.drawingStroke) {
+    finishDrawingStroke();
+  }
+  state.editor.tool = tool;
+  document.getElementById('fe-tool-draw').classList.toggle('active-toggle', tool === 'draw');
+  document.getElementById('fe-tool-select').classList.toggle('active-toggle', tool === 'select');
+  document.getElementById('fe-tool-pan').classList.toggle('active-toggle', tool === 'pan');
+  syncFontEditorUI();
+  renderFontCanvas();
+}
+
+function finishDrawingStroke() {
+  if (state.editor.drawingStroke && state.editor.drawingStroke.length >= 2) {
+    const chData = getEditorCharData();
+    chData.strokes.push(state.editor.drawingStroke);
+    state.editor.selectedStrokeIdx = chData.strokes.length - 1;
+    state.editor.selectedPointIdx = -1;
+    invalidateCharCache();
+    saveAllState();
+  }
+  state.editor.drawingStroke = null;
+  syncFontEditorUI();
+  renderCharPicker();
+  renderFontCanvas();
+}
+
+function cancelDrawingStroke() {
+  state.editor.drawingStroke = null;
+  state.editor.selectedStrokeIdx = -1;
+  state.editor.selectedPointIdx = -1;
+  syncFontEditorUI();
+  renderFontCanvas();
+}
+
+/* ========================================================================== */
+/* 10. KEYBOARD SHORTCUTS (SAFE DELETE/BACKSPACE & SLOW ARROW NUDGING)        */
+/* ========================================================================== */
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    const tag = (document.activeElement && document.activeElement.tagName || '').toUpperCase();
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !document.activeElement.isContentEditable) {
+      spaceHeld = true;
+    }
+  }
+
+  // Only handle Font Editor shortcuts when in Font Editor and not typing in an input
+  if (state.activeWorkspace !== 'font') return;
+  const active = document.activeElement;
+  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT' || active.isContentEditable)) {
+    return;
+  }
+
+  // Slow Arrow-Key Nudging (0.25 font units per keypress)
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+    const si = state.editor.selectedStrokeIdx;
+    const pi = state.editor.selectedPointIdx;
+    const chData = getEditorCharData();
+    if (si >= 0 && si < chData.strokes.length && pi >= 0 && pi < chData.strokes[si].length) {
+      e.preventDefault();
+      const step = 0.25;
+      const pt = chData.strokes[si][pi];
+      if (e.key === 'ArrowUp')    pt.y = Math.round((pt.y + step) * 100) / 100;
+      if (e.key === 'ArrowDown')  pt.y = Math.round((pt.y - step) * 100) / 100;
+      if (e.key === 'ArrowLeft')  pt.x = Math.round((pt.x - step) * 100) / 100;
+      if (e.key === 'ArrowRight') pt.x = Math.round((pt.x + step) * 100) / 100;
+      invalidateCharCache();
+      renderFontCanvas();
+      saveAllState();
+      return;
+    }
+  }
+
+  if (e.key === 'Enter' && state.editor.tool === 'draw' && state.editor.drawingStroke) {
+    e.preventDefault();
+    finishDrawingStroke();
+    return;
+  }
+
+  // Safe Delete / Backspace: always clears selection (-1) after deleting
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    e.preventDefault();
+    if (state.editor.drawingStroke && state.editor.drawingStroke.length > 0) {
+      cancelDrawingStroke();
+      return;
+    }
+    const si = state.editor.selectedStrokeIdx;
+    const pi = state.editor.selectedPointIdx;
+    if (si >= 0 && pi >= 0) {
+      deleteSelectedPoint();
+    } else if (si >= 0) {
+      deleteSelectedStroke();
+    }
+  }
+});
+
+window.addEventListener('keyup', e => {
+  if (e.code === 'Space') spaceHeld = false;
+});
+
+/* ========================================================================== */
+/* 11. DOUBLE-CLICK INLINE SLIDER NUMBER ENTRY                                */
+/* ========================================================================== */
+function startInlineSliderEdit(badgeEl, kind) {
+  const curVal = parseFloat(badgeEl.textContent) || 50;
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.className = 'slider-inline-input';
+  input.min = kind === 'boxLineWidth' ? 10 : 0;
+  input.max = 100;
+  input.step = 1;
+  input.value = curVal;
+
+  const commit = () => {
+    let v = parseFloat(input.value);
+    if (!isFinite(v)) v = curVal;
+    v = Math.max(kind === 'boxLineWidth' ? 10 : 0, Math.min(100, Math.round(v)));
+    if (input.parentNode) input.parentNode.replaceChild(badgeEl, input);
+    if (kind === 'pointWidth') updateSelectedPointWidth(v);
+    else if (kind === 'strokeWidth') updateSelectedStrokeWidth(v);
+    else if (kind === 'boxLineWidth') updateSelectedBox('lineWidthPercent', v);
+  };
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); commit(); }
+    else if (e.key === 'Escape') { if (input.parentNode) input.parentNode.replaceChild(badgeEl, input); }
+  });
+  input.addEventListener('blur', commit);
+  badgeEl.parentNode.replaceChild(input, badgeEl);
+  input.focus();
+  input.select();
+}
+
+/* ========================================================================== */
+/* 12. PRESET EXPORT & IMPORT (.JSON)                                         */
+/* ========================================================================== */
+function openExportPresetModal() {
+  const font = getEditorFont();
+  const pen = getActivePen();
+  document.getElementById('export-font-sub').textContent = `Font: ${font.name}`;
+  document.getElementById('export-pen-sub').textContent = `Pen: ${pen.name}`;
+  openModal('modal-export-preset');
+}
+
+function downloadJsonFile(obj, filename) {
+  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportSingleFontJson() {
+  const font = getEditorFont();
+  downloadJsonFile({ type: 'calligraphy-plotter-font', version: 1, font }, `${font.name.replace(/[^a-z0-9_-]/gi, '_')}_font.json`);
+  closeModal('modal-export-preset');
+  showToast(`Exported font "${font.name}"`);
+}
+
+function exportSinglePenJson() {
+  const pen = getActivePen();
+  downloadJsonFile({ type: 'calligraphy-plotter-pen', version: 1, pen }, `${pen.name.replace(/[^a-z0-9_-]/gi, '_')}_pen.json`);
+  closeModal('modal-export-preset');
+  showToast(`Exported pen "${pen.name}"`);
+}
+
+function exportAllBundleJson() {
+  downloadJsonFile({ type: 'calligraphy-plotter-bundle', version: 1, fonts: state.fonts, pens: state.pens }, 'calligraphy_plotter_presets_backup.json');
+  closeModal('modal-export-preset');
+  showToast('Exported all fonts & pen presets');
+}
+
+function triggerImportPreset() {
+  const inp = document.getElementById('import-preset-input');
+  inp.value = '';
+  inp.click();
+}
+
+function mergeImportedFont(f) {
+  if (!f || !f.name || !f.characters) return false;
+  const clone = JSON.parse(JSON.stringify(f));
+  if (!clone.id) clone.id = 'font-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  const idx = state.fonts.findIndex(x => x.id === clone.id);
+  if (idx >= 0) state.fonts[idx] = clone;
+  else state.fonts.push(clone);
+  return true;
+}
+
+function mergeImportedPen(p) {
+  if (!p || !p.name || typeof p.maxWidth !== 'number') return false;
+  const clone = JSON.parse(JSON.stringify(p));
+  if (!clone.id) clone.id = 'pen-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  if (typeof clone.penSettleDwell !== 'number') clone.penSettleDwell = 40;
+  const idx = state.pens.findIndex(x => x.id === clone.id);
+  if (idx >= 0) state.pens[idx] = clone;
+  else state.pens.push(clone);
+  return true;
+}
+
+function handleImportPresetFile(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      let fontsAdded = 0, pensAdded = 0;
+      if (data.type === 'calligraphy-plotter-font' && data.font) {
+        if (mergeImportedFont(data.font)) fontsAdded++;
+      } else if (data.type === 'calligraphy-plotter-pen' && data.pen) {
+        if (mergeImportedPen(data.pen)) pensAdded++;
+      } else if (data.type === 'calligraphy-plotter-bundle' || data.fonts || data.pens) {
+        if (Array.isArray(data.fonts)) data.fonts.forEach(f => { if (mergeImportedFont(f)) fontsAdded++; });
+        if (Array.isArray(data.pens))  data.pens.forEach(p => { if (mergeImportedPen(p)) pensAdded++; });
+      } else if (data.characters && data.name) {
+        if (mergeImportedFont(data)) fontsAdded++;
+      } else if (typeof data.maxWidth === 'number' && data.name) {
+        if (mergeImportedPen(data)) pensAdded++;
+      }
+      if (fontsAdded === 0 && pensAdded === 0) {
+        showToast('Unrecognized preset file format');
+        return;
+      }
+      invalidateCharCache();
+      saveAllState();
+      syncAllUI();
+      showToast(`Imported ${fontsAdded} font(s) and ${pensAdded} pen(s)`);
+    } catch (err) {
+      showToast('Failed to parse JSON file');
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ========================================================================== */
+/* 13. ADAPTIVE G-CODE SAMPLING, GENERATION & PREVIEW MODAL                   */
+/* ========================================================================== */
+let plannedToolpath = null;
+const gcodeView = { offsetX: 40, offsetY: 400, scale: 2.0 };
+const simState = { playing: false, progress: 1.0, speed: 3, rafId: null, lastTs: 0 };
+
+// Ramer-Douglas-Peucker simplification preserving corners and significant Z/width changes
+function simplifyStrokePoints(pts, minDistMm, chordErrMm = 0.08, zErrMm = 0.08) {
+  if (pts.length <= 2) return pts;
+
+  // Step 1: Ramer-Douglas-Peucker on (x, y, z)
+  function rdp(list) {
+    if (list.length <= 2) return list;
+    const a = list[0], b = list[list.length - 1];
+    let maxD = 0, maxIdx = 0;
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+    const len2 = dx * dx + dy * dy;
+    for (let i = 1; i < list.length - 1; i++) {
+      const p = list[i];
+      let t = len2 > 1e-8 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const px = a.x + t * dx, py = a.y + t * dy, pz = a.z + t * dz;
+      const xyErr = Math.hypot(p.x - px, p.y - py);
+      const zErr = Math.abs(p.z - pz) * (chordErrMm / zErrMm);
+      const err = Math.max(xyErr, zErr);
+      if (err > maxD) { maxD = err; maxIdx = i; }
+    }
+    if (maxD > chordErrMm) {
+      const left = rdp(list.slice(0, maxIdx + 1));
+      const right = rdp(list.slice(maxIdx));
+      return left.slice(0, -1).concat(right);
+    }
+    return [a, b];
+  }
+
+  const rdpPts = rdp(pts);
+
+  // Step 2: Enforce minimum segment spacing (while preserving endpoints and sharp corners/Z jumps)
+  const out = [rdpPts[0]];
+  for (let i = 1; i < rdpPts.length - 1; i++) {
+    const prev = out[out.length - 1];
+    const cur = rdpPts[i];
+    const d = Math.hypot(cur.x - prev.x, cur.y - prev.y);
+    const dz = Math.abs(cur.z - prev.z);
+    if (d >= minDistMm || dz >= zErrMm * 1.5) {
+      out.push(cur);
+    }
+  }
+  out.push(rdpPts[rdpPts.length - 1]);
+  return out;
+}
+
+function buildPlannedToolpath(clampWidths = false) {
+  const pen = getActivePen();
+  const minDist = Math.max(0.1, state.machine.gcodePointSpacing || 0.6);
+  const po = getPaperOriginOnPlate();
+  const strokes = [];
+  let maxRequestedWidth = 0;
+
+  for (const box of state.textBoxes) {
+    const laid = layoutTextBox(box);
+    const shear = Math.tan((box.italicAngle || 14) * Math.PI / 180);
+
+    for (const item of laid.placed) {
+      if (item.overflow) continue;
+      const g = laid.font.characters[item.ch];
+      if (!g || !g.strokes) continue;
+
+      for (const s of g.strokes) {
+        if (!s || s.length < 2) continue;
+        // Sample densely first, then adaptively simplify to prevent printer buffer overload
+        const dense = evalCentripetalCatmullRom(s, 10);
+        const worldPts = dense.map(p => {
+          const lx = item.lx + p.x * laid.scale + (item.italic ? p.y * laid.scale * shear : 0);
+          const ly = item.ly + p.y * laid.scale;
+          const paperPt = boxLocalToPaper(box, lx, ly);
+          const reqW = getStrokeWidthMm(p.w, pen, box.lineWidthPercent);
+          if (reqW > maxRequestedWidth) maxRequestedWidth = reqW;
+          const effW = clampWidths ? Math.min(pen.maxWidth, reqW) : reqW;
+          const norm = pen.maxWidth > pen.minWidth
+            ? Math.max(0, Math.min(1, (effW - pen.minWidth) / (pen.maxWidth - pen.minWidth)))
+            : 0;
+          const z = -(norm * pen.heaviestPress);
+          return { x: po.x + paperPt.x, y: po.y + paperPt.y, z, wMm: effW };
+        });
+
+        const simplified = simplifyStrokePoints(worldPts, minDist, Math.max(0.05, minDist * 0.14), 0.08);
+        if (simplified.length >= 2) strokes.push(simplified);
+      }
+    }
+  }
+
+  return { strokes, maxRequestedWidth };
+}
+
+function openMakeGcodeWorkflow() {
+  const plan = buildPlannedToolpath(false);
+  const pen = getActivePen();
+  if (plan.strokes.length === 0) {
+    showToast('No strokes to plot! Add some text first.');
+    return;
+  }
+  if (plan.maxRequestedWidth > pen.maxWidth + 0.01) {
+    document.getElementById('width-warning-text').innerHTML =
+      `Your text requests a maximum line width of <strong>${plan.maxRequestedWidth.toFixed(2)} mm</strong>, which exceeds the active pen <strong>${pen.name}</strong> maximum width of <strong>${pen.maxWidth.toFixed(2)} mm</strong>.<br><br>You can clamp all widths to ${pen.maxWidth.toFixed(2)} mm and continue, or cancel to switch pens or lower the Line Width (%) slider.`;
+    openModal('modal-width-warning');
+    return;
+  }
+  launchGcodeModal(plan);
+}
+
+function proceedWithClampedGcode() {
+  closeModal('modal-width-warning');
+  launchGcodeModal(buildPlannedToolpath(true));
+}
+
+function generateGcodeString(plan, dryRun) {
+  const pen = getActivePen();
+  const m = state.machine;
+  const origin = getPlotOriginPlateCoords(plan);
+  const originLabel = PLOT_ORIGIN_LABELS[origin.key] || origin.key;
+  const zOff = dryRun ? 5.0 : 0.0;
+  const zTrav = (pen.zTravel + zOff).toFixed(2);
+  const fWrite = Math.round(m.writingSpeed);
+  const fTrav = Math.round(m.travelSpeed);
+  const accel = Math.round(m.acceleration);
+  const dwell = Math.round(pen.penSettleDwell || 0);
+
+  const lines = [
+    '; ==========================================',
+    '; Generated by Calligraphy Plotter',
+    `; Pen: ${pen.name} (${pen.minWidth}-${pen.maxWidth} mm)`,
+    `; Plot Start (Home X0 Y0): ${originLabel}`,
+    `; Point Spacing: ${m.gcodePointSpacing} mm | Dry Run: ${dryRun ? 'ON (+5mm Z)' : 'OFF'}`,
+    '; Z=0 is where the pen barely touches the paper',
+    '; ==========================================',
+    'G90 ; Absolute positioning',
+    'G21 ; Millimeters',
+    'G92 X0 Y0 Z0 ; Set current position as plot home (no G28)',
+    `M204 P${accel} T${accel} ; Set acceleration`,
+    `G0 Z${zTrav} F${fTrav} ; Lift pen to travel height`
+  ];
+
+  let totalPts = 0, writeDist = 0, travelDist = 0;
+  let curX = origin.x, curY = origin.y;
+  const segments = []; // In plate coordinates for simulation
+
+  for (let si = 0; si < plan.strokes.length; si++) {
+    const s = plan.strokes[si];
+    const p0 = s[0];
+    const td = Math.hypot(p0.x - curX, p0.y - curY);
+    if (td > 1e-4) {
+      travelDist += td;
+      segments.push({ type: 'travel', x1: curX, y1: curY, x2: p0.x, y2: p0.y, dist: td });
+    }
+
+    const gx0 = p0.x - origin.x;
+    const gy0 = p0.y - origin.y;
+    lines.push(`; Stroke ${si + 1}`);
+    if (si === 0 && td <= 1e-4) {
+      lines.push(`G1 Z${(p0.z + zOff).toFixed(3)} F${Math.min(fWrite, 1200)}`);
+    } else {
+      lines.push(`G0 X${gx0.toFixed(2)} Y${gy0.toFixed(2)} F${fTrav}`);
+      lines.push(`G1 Z${(p0.z + zOff).toFixed(3)} F${Math.min(fWrite, 1200)}`);
+    }
+    if (dwell > 0) lines.push(`G4 P${dwell}`);
+
+    curX = p0.x; curY = p0.y;
+    totalPts++;
+
+    for (let i = 1; i < s.length; i++) {
+      const p = s[i];
+      const wd = Math.hypot(p.x - curX, p.y - curY);
+      writeDist += wd;
+      segments.push({ type: 'write', x1: curX, y1: curY, x2: p.x, y2: p.y, wMm: p.wMm, dist: wd });
+      const gx = p.x - origin.x;
+      const gy = p.y - origin.y;
+      lines.push(`G1 X${gx.toFixed(2)} Y${gy.toFixed(2)} Z${(p.z + zOff).toFixed(3)} F${fWrite}`);
+      curX = p.x; curY = p.y;
+      totalPts++;
+    }
+    lines.push(`G0 Z${zTrav} F${fTrav}`);
+  }
+
+  lines.push(`G0 X0 Y0 F${fTrav} ; Return to plot start`);
+  lines.push('; End of Calligraphy Plotter G-Code');
+
+  const estMin = (writeDist / Math.max(1, fWrite)) + (travelDist / Math.max(1, fTrav)) + (plan.strokes.length * (dwell / 60000));
+  return {
+    text: lines.join('\n'),
+    stats: { strokes: plan.strokes.length, points: totalPts, writeDist, travelDist, estSec: Math.round(estMin * 60) },
+    segments,
+    origin
+  };
+}
+
+function launchGcodeModal(plan) {
+  plannedToolpath = plan;
+  openModal('modal-gcode');
+  regenerateGcodeTextOnly();
+  simState.playing = false;
+  simState.progress = 1.0;
+  document.getElementById('sim-progress').value = 1000;
+  document.getElementById('sim-play-btn').textContent = 'Simulate Plot';
+  requestAnimationFrame(() => fitGcodeView());
+}
+
+function regenerateGcodeTextOnly() {
+  if (!plannedToolpath) return;
+  const dry = document.getElementById('gcode-dry-run').checked;
+  const res = generateGcodeString(plannedToolpath, dry);
+  plannedToolpath.gcodeText = res.text;
+  plannedToolpath.segments = res.segments;
+  plannedToolpath.origin = res.origin;
+  plannedToolpath.totalDist = res.segments.reduce((a, b) => a + b.dist, 0) || 1;
+  const modalOriginSel = document.getElementById('gcode-plot-origin');
+  if (modalOriginSel) modalOriginSel.value = state.machine.plotOrigin || 'first-stroke';
+
+  document.getElementById('stat-strokes').textContent = res.stats.strokes;
+  document.getElementById('stat-points').textContent = res.stats.points;
+  document.getElementById('stat-write-dist').textContent = res.stats.writeDist.toFixed(1) + ' mm';
+  document.getElementById('stat-travel-dist').textContent = res.stats.travelDist.toFixed(1) + ' mm';
+  const mins = Math.floor(res.stats.estSec / 60);
+  const secs = res.stats.estSec % 60;
+  document.getElementById('stat-time').textContent = `${mins}m ${secs}s`;
+  document.getElementById('gcode-output-preview').value = res.text;
+  renderGcodeCanvas();
+}
+
+function renderGcodeCanvas() {
+  const canvas = document.getElementById('gcode-canvas');
+  if (!canvas || document.getElementById('modal-gcode').classList.contains('hidden')) return;
+  const { w, h, dpr } = syncCanvasSize(canvas);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  document.getElementById('gcode-zoom-label').textContent = Math.round(gcodeView.scale * 40) + '%';
+
+  const pw = state.machine.plateWidth, ph = state.machine.plateHeight;
+  const p0 = worldToScreen(gcodeView, 0, ph);
+  const p1 = worldToScreen(gcodeView, pw, 0);
+  ctx.fillStyle = '#111622';
+  ctx.strokeStyle = '#334155';
+  ctx.fillRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
+  ctx.strokeRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
+
+  const po = getPaperOriginOnPlate();
+  const pp0 = worldToScreen(gcodeView, po.x, po.y + state.machine.paperHeight);
+  const pp1 = worldToScreen(gcodeView, po.x + state.machine.paperWidth, po.y);
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.08)';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+  ctx.fillRect(pp0.x, pp0.y, pp1.x - pp0.x, pp1.y - pp0.y);
+  ctx.strokeRect(pp0.x, pp0.y, pp1.x - pp0.x, pp1.y - pp0.y);
+
+  if (!plannedToolpath || !plannedToolpath.segments) return;
+  const targetDist = simState.progress * plannedToolpath.totalDist;
+  let accum = 0;
+  let penPos = plannedToolpath.origin ? { x: plannedToolpath.origin.x, y: plannedToolpath.origin.y } : { x: 0, y: 0 };
+
+  for (const seg of plannedToolpath.segments) {
+    if (accum >= targetDist) break;
+    const remain = targetDist - accum;
+    const ratio = seg.dist > 1e-6 ? Math.min(1, remain / seg.dist) : 1;
+    const ex = seg.x1 + (seg.x2 - seg.x1) * ratio;
+    const ey = seg.y1 + (seg.y2 - seg.y1) * ratio;
+    const a = worldToScreen(gcodeView, seg.x1, seg.y1);
+    const b = worldToScreen(gcodeView, ex, ey);
+
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    if (seg.type === 'travel') {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = Math.max(1.2, (seg.wMm || 0.5) * gcodeView.scale);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+    penPos = { x: ex, y: ey };
+    accum += seg.dist;
+  }
+
+  // Pen tip dot
+  const tip = worldToScreen(gcodeView, penPos.x, penPos.y);
+  ctx.beginPath();
+  ctx.arc(tip.x, tip.y, 5, 0, Math.PI * 2);
+  ctx.fillStyle = '#f43f5e';
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  if (plannedToolpath.origin) {
+    drawPlotOriginMarker(ctx, gcodeView, plannedToolpath.origin.x, plannedToolpath.origin.y, 'START (0,0)');
+  }
+}
+
+function fitGcodeView() {
+  const canvas = document.getElementById('gcode-canvas');
+  if (!canvas) return;
+  const { w, h } = syncCanvasSize(canvas);
+  const pw = state.machine.plateWidth;
+  const ph = state.machine.plateHeight;
+  const pad = 28;
+  const s = Math.min((w - pad * 2) / pw, (h - pad * 2) / ph);
+  gcodeView.scale = Math.max(0.2, s);
+  gcodeView.offsetX = (w - pw * gcodeView.scale) / 2;
+  gcodeView.offsetY = (h + ph * gcodeView.scale) / 2;
+  renderGcodeCanvas();
+}
+
+function toggleSimulation() {
+  if (!plannedToolpath || !plannedToolpath.totalDist) return;
+  const btn = document.getElementById('sim-play-btn');
+  if (simState.playing) {
+    simState.playing = false;
+    if (simState.rafId) cancelAnimationFrame(simState.rafId);
+    simState.rafId = null;
+    btn.textContent = 'Simulate Plot';
+    return;
+  }
+  if (simState.progress >= 0.999) {
+    simState.progress = 0;
+    document.getElementById('sim-progress').value = 0;
+  }
+  simState.playing = true;
+  simState.lastTs = 0;
+  btn.textContent = 'Pause';
+
+  const step = (ts) => {
+    if (!simState.playing) return;
+    if (!simState.lastTs) simState.lastTs = ts;
+    const dt = Math.min(0.05, (ts - simState.lastTs) / 1000);
+    simState.lastTs = ts;
+    const rate = (simState.speed * 60) / Math.max(120, plannedToolpath.totalDist);
+    simState.progress = Math.min(1, simState.progress + dt * rate);
+    document.getElementById('sim-progress').value = Math.round(simState.progress * 1000);
+    renderGcodeCanvas();
+    if (simState.progress >= 1) {
+      simState.playing = false;
+      simState.rafId = null;
+      btn.textContent = 'Simulate Plot';
+      return;
+    }
+    simState.rafId = requestAnimationFrame(step);
+  };
+  simState.rafId = requestAnimationFrame(step);
+}
+
+let gcodePanState = null;
+function setupGcodeCanvasEvents() {
+  const canvas = document.getElementById('gcode-canvas');
+  if (!canvas) return;
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const m = getCanvasMouse(canvas, e);
+    const factor = Math.exp(-e.deltaY * 0.0018);
+    zoomViewAt(gcodeView, m.x, m.y, factor, 0.3, 30);
+    renderGcodeCanvas();
+  }, { passive: false });
+
+  canvas.addEventListener('mousedown', e => {
+    if (e.button !== 0 && e.button !== 1) return;
+    if (e.button === 1) e.preventDefault();
+    const m = getCanvasMouse(canvas, e);
+    gcodePanState = { startX: m.x, startY: m.y, ox: gcodeView.offsetX, oy: gcodeView.offsetY };
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (!gcodePanState) return;
+    const m = getCanvasMouse(canvas, e);
+    gcodeView.offsetX = gcodePanState.ox + (m.x - gcodePanState.startX);
+    gcodeView.offsetY = gcodePanState.oy + (m.y - gcodePanState.startY);
+    renderGcodeCanvas();
+  });
+
+  window.addEventListener('mouseup', () => {
+    gcodePanState = null;
+  });
+}
+
+function scrubSimulation(val) {
+  simState.progress = val / 1000;
+  renderGcodeCanvas();
+}
+
+function closeGcodeModal() {
+  simState.playing = false;
+  if (simState.rafId) cancelAnimationFrame(simState.rafId);
+  closeModal('modal-gcode');
+}
+
+function copyGcodeToClipboard() {
+  const ta = document.getElementById('gcode-output-preview');
+  ta.select();
+  document.execCommand('copy');
+  showToast('G-Code copied to clipboard');
+}
+
+function downloadGcodeFile() {
+  if (!plannedToolpath || !plannedToolpath.gcodeText) return;
+  const blob = new Blob([plannedToolpath.gcodeText], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'calligraphy_plotter.gcode';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('Downloaded calligraphy_plotter.gcode');
+}
+
+/* ========================================================================== */
+/* 14. UI SYNC & ACTIONS                                                      */
+/* ========================================================================== */
+function switchWorkspace(ws) {
+  state.activeWorkspace = ws;
+  document.getElementById('tab-layout').classList.toggle('active', ws === 'layout');
+  document.getElementById('tab-font').classList.toggle('active', ws === 'font');
+  document.getElementById('workspace-layout').classList.toggle('hidden', ws !== 'layout');
+  document.getElementById('workspace-font').classList.toggle('hidden', ws !== 'font');
+  if (ws === 'layout') {
+    requestAnimationFrame(() => renderLayoutCanvas());
+  } else {
+    syncFontEditorUI();
+    renderCharPicker();
+    requestAnimationFrame(() => fitFontView());
+  }
+  saveAllState();
+}
+
+function selectActivePen(id) {
+  state.activePenId = id;
+  state.textBoxes.forEach(autoClampBoxLineWidth);
+  invalidateCharCache();
+  syncPenUI();
+  syncBoxInspectorUI();
+  syncFontEditorUI();
+  renderLayoutCanvas();
+  renderFontCanvas();
+  saveAllState();
+}
+
+function updatePenProp(prop, val) {
+  if (!isFinite(val)) return;
+  const pen = getActivePen();
+  pen[prop] = val;
+  state.textBoxes.forEach(autoClampBoxLineWidth);
+  invalidateCharCache();
+  syncBoxInspectorUI();
+  renderLayoutCanvas();
+  renderFontCanvas();
+  saveAllState();
+}
+
+function saveActivePen() { saveAllState(true); }
+function openNewPenModal() { document.getElementById('new-pen-name').value = ''; openModal('modal-new-pen'); }
+function confirmNewPen() {
+  const name = document.getElementById('new-pen-name').value.trim();
+  if (!name) return;
+  const base = getActivePen();
+  const np = Object.assign({}, base, { id: 'pen-' + Date.now(), name });
+  state.pens.push(np);
+  state.activePenId = np.id;
+  closeModal('modal-new-pen');
+  syncAllUI();
+  saveAllState(true);
+}
+function deleteActivePen() {
+  if (state.pens.length <= 1) { showToast('Cannot delete the last pen preset'); return; }
+  state.pens = state.pens.filter(p => p.id !== state.activePenId);
+  state.activePenId = state.pens[0].id;
+  syncAllUI();
+  saveAllState(true);
+}
+
+function updateMachineProp(prop, val) {
+  if (!isFinite(val)) return;
+  state.machine[prop] = val;
+  renderLayoutCanvas();
+  saveAllState();
+}
+
+function updatePlotOrigin(val) {
+  state.machine.plotOrigin = val;
+  const sideSel = document.getElementById('set-plot-origin');
+  const modalSel = document.getElementById('gcode-plot-origin');
+  if (sideSel) sideSel.value = val;
+  if (modalSel) modalSel.value = val;
+  renderLayoutCanvas();
+  if (plannedToolpath && !document.getElementById('modal-gcode').classList.contains('hidden')) {
+    regenerateGcodeTextOnly();
+  }
+  saveAllState();
+}
+
+function applyPaperPreset(preset) {
+  state.machine.paperPreset = preset;
+  const dims = PAPER_PRESETS[preset];
+  if (dims) {
+    state.machine.paperWidth = dims.w;
+    state.machine.paperHeight = dims.h;
+    document.getElementById('set-paper-w').value = dims.w;
+    document.getElementById('set-paper-h').value = dims.h;
+  }
+  renderLayoutCanvas();
+  saveAllState();
+}
+
+function rotatePaper90() {
+  const tmp = state.machine.paperWidth;
+  state.machine.paperWidth = state.machine.paperHeight;
+  state.machine.paperHeight = tmp;
+  state.machine.paperPreset = 'Custom';
+  syncMachineUI();
+  renderLayoutCanvas();
+  saveAllState();
+  showToast(`Paper rotated to ${state.machine.paperWidth} × ${state.machine.paperHeight} mm`);
+}
+
+function updatePaperDim(prop, val) {
+  if (!isFinite(val) || val < 10) return;
+  state.machine[prop] = val;
+  state.machine.paperPreset = 'Custom';
+  document.getElementById('set-paper-preset').value = 'Custom';
+  renderLayoutCanvas();
+  saveAllState();
+}
+
+function addTextBox() {
+  const id = 'box-' + Date.now();
+  const nb = {
+    id,
+    x: Math.max(8, (state.machine.paperWidth - 80) / 2),
+    y: Math.max(8, (state.machine.paperHeight - 50) / 2),
+    w: Math.min(90, Math.max(30, state.machine.paperWidth - 20)),
+    h: Math.min(60, Math.max(25, state.machine.paperHeight - 20)),
+    rotation: 0,
+    fontId: state.fonts[0].id,
+    capHeight: 10,
+    lineWidthPercent: 100,
+    lineSpacing: 1.45,
+    letterSpacing: 0.4,
+    spaceSpacing: 4.5,
+    tabSpacing: 16,
+    italicAngle: 14,
+    runs: [{ text: 'New text box', italic: false }]
+  };
+  state.textBoxes.push(nb);
+  state.selectedBoxId = id;
+  syncBoxInspectorUI();
+  renderLayoutCanvas();
+  saveAllState();
+}
+
+function deleteSelectedBox() {
+  if (!state.selectedBoxId) return;
+  state.textBoxes = state.textBoxes.filter(b => b.id !== state.selectedBoxId);
+  state.selectedBoxId = state.textBoxes.length ? state.textBoxes[0].id : null;
+  syncBoxInspectorUI();
+  renderLayoutCanvas();
+  saveAllState();
+}
+
+function updateSelectedBox(prop, val) {
+  const box = getSelectedBox();
+  if (!box) return;
+  if (typeof val === 'number' && !isFinite(val)) return;
+  box[prop] = val;
+  if (prop === 'capHeight' || prop === 'fontId') {
+    autoClampBoxLineWidth(box);
+  }
+  syncBoxNumericFields();
+  renderLayoutCanvas();
+  saveAllState();
+}
+
+// Font Editor Actions
+function selectEditorFont(id) {
+  state.editor.fontId = id;
+  state.editor.selectedStrokeIdx = -1;
+  state.editor.selectedPointIdx = -1;
+  state.editor.drawingStroke = null;
+  syncFontEditorUI();
+  renderCharPicker();
+  renderFontCanvas();
+  saveAllState();
+}
+
+function openNewFontModal() { document.getElementById('new-font-name').value = ''; openModal('modal-new-font'); }
+function confirmNewFont() {
+  const name = document.getElementById('new-font-name').value.trim();
+  if (!name) return;
+  const nf = { id: 'font-' + Date.now(), name, capHeight: 100, xHeight: 55, descender: -30, characters: {} };
+  state.fonts.push(nf);
+  state.editor.fontId = nf.id;
+  closeModal('modal-new-font');
+  syncAllUI();
+  renderFontCanvas();
+  saveAllState(true);
+}
+function duplicateEditorFont() {
+  const f = getEditorFont();
+  const copy = JSON.parse(JSON.stringify(f));
+  copy.id = 'font-' + Date.now();
+  copy.name = f.name + ' Copy';
+  state.fonts.push(copy);
+  state.editor.fontId = copy.id;
+  syncAllUI();
+  renderFontCanvas();
+  saveAllState(true);
+}
+function deleteEditorFont() {
+  if (state.fonts.length <= 1) { showToast('Cannot delete the last font preset'); return; }
+  state.fonts = state.fonts.filter(f => f.id !== state.editor.fontId);
+  state.editor.fontId = state.fonts[0].id;
+  state.textBoxes.forEach(b => { if (!state.fonts.some(f => f.id === b.fontId)) b.fontId = state.fonts[0].id; });
+  syncAllUI();
+  renderFontCanvas();
+  saveAllState(true);
+}
+
+function selectEditorChar(ch) {
+  state.editor.char = ch;
+  state.editor.selectedStrokeIdx = -1;
+  state.editor.selectedPointIdx = -1;
+  state.editor.drawingStroke = null;
+  syncFontEditorUI();
+  renderCharPicker();
+  renderFontCanvas();
+}
+
+function updateFontEditorPreviewCap(val) {
+  if (!isFinite(val) || val < 2) return;
+  state.editor.previewCapMm = val;
+  renderFontCanvas();
+}
+
+function updateCharacterAdvance(val) {
+  if (!isFinite(val) || val < 10) return;
+  getEditorCharData().advance = val;
+  invalidateCharCache();
+  renderFontCanvas();
+  saveAllState();
+}
+
+function updateSelectedPointWidth(pct) {
+  const si = state.editor.selectedStrokeIdx, pi = state.editor.selectedPointIdx;
+  const chData = getEditorCharData();
+  if (si < 0 || pi < 0 || !chData.strokes[si] || !chData.strokes[si][pi]) return;
+  chData.strokes[si][pi].w = Math.max(0, Math.min(1, pct / 100));
+  invalidateCharCache();
+  syncFontEditorUI();
+  renderFontCanvas();
+  saveAllState();
+}
+
+function updateSelectedStrokeWidth(pct) {
+  const si = state.editor.selectedStrokeIdx;
+  const chData = getEditorCharData();
+  if (si < 0 || !chData.strokes[si]) return;
+  const w = Math.max(0, Math.min(1, pct / 100));
+  chData.strokes[si].forEach(pt => pt.w = w);
+  invalidateCharCache();
+  syncFontEditorUI();
+  renderFontCanvas();
+  saveAllState();
+}
+
+function deleteSelectedPoint() {
+  const si = state.editor.selectedStrokeIdx, pi = state.editor.selectedPointIdx;
+  const chData = getEditorCharData();
+  if (si < 0 || pi < 0 || !chData.strokes[si]) return;
+  chData.strokes[si].splice(pi, 1);
+  if (chData.strokes[si].length < 2) {
+    chData.strokes.splice(si, 1);
+  }
+  state.editor.selectedStrokeIdx = -1;
+  state.editor.selectedPointIdx = -1;
+  invalidateCharCache();
+  syncFontEditorUI();
+  renderCharPicker();
+  renderFontCanvas();
+  saveAllState();
+}
+
+function deleteSelectedStroke() {
+  const si = state.editor.selectedStrokeIdx;
+  const chData = getEditorCharData();
+  if (si < 0 || si >= chData.strokes.length) return;
+  chData.strokes.splice(si, 1);
+  state.editor.selectedStrokeIdx = -1;
+  state.editor.selectedPointIdx = -1;
+  invalidateCharCache();
+  syncFontEditorUI();
+  renderCharPicker();
+  renderFontCanvas();
+  saveAllState();
+}
+
+function moveSelectedStroke(dir) {
+  const si = state.editor.selectedStrokeIdx;
+  const chData = getEditorCharData();
+  const ni = si + dir;
+  if (si < 0 || ni < 0 || ni >= chData.strokes.length) return;
+  const tmp = chData.strokes[si];
+  chData.strokes[si] = chData.strokes[ni];
+  chData.strokes[ni] = tmp;
+  state.editor.selectedStrokeIdx = ni;
+  invalidateCharCache();
+  syncFontEditorUI();
+  renderFontCanvas();
+  saveAllState();
+}
+
+function reverseSelectedStroke() {
+  const si = state.editor.selectedStrokeIdx;
+  const chData = getEditorCharData();
+  if (si < 0 || !chData.strokes[si]) return;
+  chData.strokes[si].reverse();
+  invalidateCharCache();
+  renderFontCanvas();
+  saveAllState();
+}
+
+/* ========================================================================== */
+/* 15. UI RENDERERS                                                           */
+/* ========================================================================== */
+function syncPenUI() {
+  const sel = document.getElementById('sidebar-pen-select');
+  sel.innerHTML = state.pens.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  sel.value = state.activePenId;
+  const pen = getActivePen();
+  document.getElementById('pen-min-width').value = pen.minWidth;
+  document.getElementById('pen-max-width').value = pen.maxWidth;
+  document.getElementById('pen-heaviest-press').value = pen.heaviestPress;
+  document.getElementById('pen-z-travel').value = pen.zTravel;
+  document.getElementById('pen-dwell').value = pen.penSettleDwell;
+}
+
+function syncMachineUI() {
+  const m = state.machine;
+  document.getElementById('set-writing-speed').value = m.writingSpeed;
+  document.getElementById('set-travel-speed').value = m.travelSpeed;
+  document.getElementById('set-acceleration').value = m.acceleration;
+  document.getElementById('set-gcode-spacing').value = m.gcodePointSpacing;
+  document.getElementById('set-plate-w').value = m.plateWidth;
+  document.getElementById('set-plate-h').value = m.plateHeight;
+  document.getElementById('set-paper-preset').value = m.paperPreset;
+  document.getElementById('set-paper-w').value = m.paperWidth;
+  document.getElementById('set-paper-h').value = m.paperHeight;
+  document.getElementById('set-border-margin').value = m.textBorderMargin;
+  const plotOrigin = m.plotOrigin || 'first-stroke';
+  const sideOriginSel = document.getElementById('set-plot-origin');
+  const modalOriginSel = document.getElementById('gcode-plot-origin');
+  if (sideOriginSel) sideOriginSel.value = plotOrigin;
+  if (modalOriginSel) modalOriginSel.value = plotOrigin;
+}
+
+function syncBoxNumericFields() {
+  const box = getSelectedBox();
+  if (!box) return;
+  document.getElementById('prop-cap-height').value = box.capHeight;
+  document.getElementById('box-line-width-slider').value = box.lineWidthPercent;
+  document.getElementById('box-line-width-badge').textContent = Math.round(box.lineWidthPercent) + '%';
+  document.getElementById('prop-letter-spacing').value = box.letterSpacing;
+  document.getElementById('prop-space-spacing').value = box.spaceSpacing;
+  document.getElementById('prop-tab-spacing').value = box.tabSpacing;
+  document.getElementById('prop-line-spacing').value = box.lineSpacing;
+  document.getElementById('prop-italic-angle').value = box.italicAngle;
+  document.getElementById('prop-rotation').value = box.rotation || 0;
+  document.getElementById('prop-box-x').value = box.x;
+  document.getElementById('prop-box-y').value = box.y;
+  document.getElementById('prop-box-w').value = box.w;
+  document.getElementById('prop-box-h').value = box.h;
+}
+
+function syncBoxInspectorUI() {
+  document.getElementById('box-count-badge').textContent = `${state.textBoxes.length} box${state.textBoxes.length === 1 ? '' : 'es'}`;
+  const box = getSelectedBox();
+  document.getElementById('btn-delete-box-top').disabled = !box;
+  document.getElementById('no-box-selected').classList.toggle('hidden', !!box);
+  document.getElementById('box-inspector').classList.toggle('hidden', !box);
+  if (!box) return;
+
+  const fontSel = document.getElementById('prop-font');
+  fontSel.innerHTML = state.fonts.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+  fontSel.value = box.fontId;
+
+  const ed = document.getElementById('rich-text-editor');
+  if (document.activeElement !== ed) {
+    ed.innerHTML = runsToHtml(box.runs);
+  }
+  syncBoxNumericFields();
+}
+
+function renderCharPicker() {
+  const font = getEditorFont();
+  const container = document.getElementById('char-picker-container');
+  container.innerHTML = CHAR_GROUPS.map(grp => `
+    <div class="char-group-title">${grp.title}</div>
+    <div class="char-grid">
+      ${grp.chars.map(ch => {
+        const has = font.characters[ch] && font.characters[ch].strokes && font.characters[ch].strokes.length > 0;
+        const active = state.editor.char === ch;
+        const safeCh = ch.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const disp = ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch;
+        return `<button class="char-btn ${active ? 'active' : ''} ${has ? 'has-strokes' : ''}" onclick="selectEditorChar('${safeCh}')">${disp}</button>`;
+      }).join('')}
+    </div>
+  `).join('');
+}
+
+function syncFontEditorUI() {
+  const fontSel = document.getElementById('editor-font-select');
+  fontSel.innerHTML = state.fonts.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+  fontSel.value = state.editor.fontId;
+
+  const chData = getEditorCharData();
+  document.getElementById('fe-active-char-label').textContent = state.editor.char;
+  document.getElementById('fe-preview-cap').value = state.editor.previewCapMm;
+  document.getElementById('fe-advance-width').value = chData.advance;
+
+  const drawing = state.editor.tool === 'draw' && state.editor.drawingStroke && state.editor.drawingStroke.length > 0;
+  document.getElementById('fe-btn-finish').classList.toggle('hidden', !drawing);
+  document.getElementById('fe-btn-cancel').classList.toggle('hidden', !drawing);
+
+  // Selected Point
+  const si = state.editor.selectedStrokeIdx;
+  const pi = state.editor.selectedPointIdx;
+  const hasPt = si >= 0 && pi >= 0 && chData.strokes[si] && chData.strokes[si][pi];
+  document.getElementById('fe-no-point').classList.toggle('hidden', hasPt);
+  document.getElementById('fe-point-controls').classList.toggle('hidden', !hasPt);
+  if (hasPt) {
+    const pt = chData.strokes[si][pi];
+    const pct = Math.round(pt.w * 100);
+    const pen = getActivePen();
+    const mm = (pen.minWidth + pt.w * (pen.maxWidth - pen.minWidth)).toFixed(2);
+    document.getElementById('fe-pt-width-slider').value = pct;
+    document.getElementById('fe-pt-width-badge').textContent = pct + '%';
+    document.getElementById('fe-pt-width-mm').textContent = `${mm} mm (${pen.name})`;
+  }
+
+  // Selected Stroke
+  const hasStroke = si >= 0 && chData.strokes[si];
+  document.getElementById('fe-no-stroke').classList.toggle('hidden', hasStroke);
+  document.getElementById('fe-stroke-controls').classList.toggle('hidden', !hasStroke);
+  if (hasStroke) {
+    const avg = chData.strokes[si].reduce((a, p) => a + p.w, 0) / chData.strokes[si].length;
+    const pct = Math.round(avg * 100);
+    document.getElementById('fe-stroke-width-slider').value = pct;
+    document.getElementById('fe-stroke-width-badge').textContent = pct + '%';
+  }
+
+  // Stroke Order List
+  document.getElementById('fe-stroke-count').textContent = `${chData.strokes.length} stroke${chData.strokes.length === 1 ? '' : 's'}`;
+  const listEl = document.getElementById('fe-stroke-list');
+  if (chData.strokes.length === 0) {
+    listEl.innerHTML = '<div class="empty-note">No strokes yet. Click on the canvas in Draw Spline mode to start drawing.</div>';
+  } else {
+    listEl.innerHTML = chData.strokes.map((s, idx) => `
+      <div class="stroke-item ${idx === si ? 'selected' : ''}" onclick="selectStrokeFromList(${idx})">
+        <div class="stroke-info">
+          <span class="stroke-dot" style="background:${RAINBOW_COLORS[idx % RAINBOW_COLORS.length]};"></span>
+          <span>Stroke ${idx + 1} (${s.length} pts)</span>
+        </div>
+        <div class="stroke-actions">
+          <button class="btn btn-sm" onclick="event.stopPropagation(); state.editor.selectedStrokeIdx=${idx}; moveSelectedStroke(-1);">↑</button>
+          <button class="btn btn-sm" onclick="event.stopPropagation(); state.editor.selectedStrokeIdx=${idx}; moveSelectedStroke(1);">↓</button>
+          <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); state.editor.selectedStrokeIdx=${idx}; deleteSelectedStroke();">Delete</button>
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+function selectStrokeFromList(idx) {
+  state.editor.selectedStrokeIdx = idx;
+  state.editor.selectedPointIdx = -1;
+  if (state.editor.tool === 'draw' && !state.editor.drawingStroke) setFontTool('select');
+  syncFontEditorUI();
+  renderFontCanvas();
+}
+
+function syncAllUI() {
+  syncPenUI();
+  syncMachineUI();
+  syncBoxInspectorUI();
+  syncFontEditorUI();
+  renderCharPicker();
+}
+
+/* ========================================================================== */
+/* 16. INITIALIZATION                                                         */
+/* ========================================================================== */
+window.addEventListener('DOMContentLoaded', () => {
+  setupTooltips();
+  setupRichEditorEvents();
+  setupLayoutCanvasEvents();
+  setupFontCanvasEvents();
+  setupGcodeCanvasEvents();
+
+  syncAllUI();
+
+  // ResizeObserver for crisp 1:1 canvas syncing
+  const ro = new ResizeObserver(() => {
+    renderLayoutCanvas();
+    renderFontCanvas();
+    renderGcodeCanvas();
+  });
+  ro.observe(document.getElementById('layout-canvas-wrap'));
+  ro.observe(document.getElementById('font-canvas-wrap'));
+  ro.observe(document.getElementById('gcode-canvas-wrap'));
+
+  requestAnimationFrame(() => {
+    fitLayoutView();
+    if (state.activeWorkspace === 'font') switchWorkspace('font');
+  });
+});
+</script>
+
+</body></html>
