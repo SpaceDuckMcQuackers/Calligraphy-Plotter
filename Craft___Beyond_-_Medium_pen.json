@@ -1,0 +1,13 @@
+{
+  "type": "calligraphy-plotter-pen",
+  "version": 1,
+  "pen": {
+    "id": "pen-cb-medium",
+    "name": "Craft & Beyond - Medium",
+    "minWidth": 0.5,
+    "maxWidth": 2.5,
+    "heaviestPress": 1.65,
+    "zTravel": 2,
+    "penSettleDwell": 40
+  }
+}
